@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mondu\Mondu\Helpers;
 
+use Exception;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Framework\Serialize\SerializerInterface;
@@ -19,6 +20,11 @@ use Mondu\Mondu\Model\Ui\ConfigProvider;
 
 class InvoiceOrderHelper
 {
+    /**
+     * Each invoice is rounded on its own, so partial invoices of one order can sum to a cent above its total.
+     */
+    private const ROUNDING_TOLERANCE_CENTS = 1;
+
     /**
      * @param ConfigProvider $configProvider
      * @param ManagerInterface $messageManager
@@ -99,8 +105,10 @@ class InvoiceOrderHelper
             'order_uid' => $monduId,
             'invoice_url' => 'https://not.available',
             'external_reference_id' => $order->getIncrementId(),
-            'gross_amount_cents' => round($order->getBaseGrandTotal(), 2) * 100,
+            'gross_amount_cents' => round((float) $order->getBaseGrandTotal(), 2) * 100,
         ];
+
+        $body = $this->orderHelper->addAmountsToInvoice($order, $body);
 
         $this->addShipmentDetailsToBody($body, $order, $shipment);
 
@@ -111,6 +119,7 @@ class InvoiceOrderHelper
 
         $storeId = (int) $order->getStoreId();
         $data = $this->requestFactory->create(RequestFactory::SHIP_ORDER, $storeId)->process($body);
+        $data = $this->resolveDuplicateInvoice($monduId, $storeId, (string) $order->getIncrementId(), (array) $data);
 
         if ($data && !isset($data['errors'])) {
             $this->monduLogHelper->updateLogSkipObserver($monduId, true);
@@ -188,6 +197,22 @@ class InvoiceOrderHelper
     ): void {
         foreach ($invoiceCollection as $invoiceItem) {
             if (!in_array($invoiceItem->getEntityId(), $createdInvoices, true)) {
+                if ($this->exceedsOrderAmount($invoiceItem->getOrder(), $invoiceItem, $invoiceMapping)) {
+                    $this->messageManager->addWarningMessage(
+                        __(
+                            'Mondu: invoice %1 was not sent, it would exceed the order total.',
+                            $invoiceItem->getIncrementId()
+                        )
+                    );
+                    $shipment->addComment(
+                        __(
+                            'Mondu: invoice %1 was not sent, it would exceed the order total.',
+                            $invoiceItem->getIncrementId()
+                        )
+                    );
+                    continue;
+                }
+
                 $this->createInvoiceForItem(
                     $monduId,
                     $invoiceItem,
@@ -230,9 +255,14 @@ class InvoiceOrderHelper
             ['monduId' => $monduId, 'body' => $invoiceBody]
         );
 
-        if (!$this->handleInvoiceOrderErrors($monduId, $shipOrderData)) {
-            return;
-        }
+        $shipOrderData = $this->resolveDuplicateInvoice(
+            $monduId,
+            $storeId,
+            (string) $invoiceItem->getIncrementId(),
+            (array) $shipOrderData
+        );
+
+        $this->handleInvoiceOrderErrors($monduId, $shipOrderData);
 
         $this->updateInvoiceMapping($monduId, $invoiceMapping, $invoiceItem, $shipOrderData['invoice']);
 
@@ -267,6 +297,8 @@ class InvoiceOrderHelper
             'invoice_url' => $invoiceUrl,
         ];
 
+        $invoiceBody = $this->orderHelper->addAmountsToInvoice($invoiceItem, $invoiceBody);
+
         $order = $invoiceItem->getOrder();
         $this->addShipmentDetailsToBody($invoiceBody, $order, $shipment);
 
@@ -288,39 +320,92 @@ class InvoiceOrderHelper
         ?OrderInterface $order,
         ?ShipmentInterface $shipment
     ): void {
+        $shippingInfo = [];
+
         if ($order !== null) {
             $shippingMethod = $order->getShippingMethod();
             if ($shippingMethod !== null && $shippingMethod !== '') {
-                $body['shipping_method'] = (string) $shippingMethod;
+                $shippingInfo['shipping_method'] = (string) $shippingMethod;
             }
         }
 
-        if ($shipment === null) {
-            return;
-        }
+        if ($shipment !== null) {
+            $shippingCompany = null;
+            $trackingNumber = null;
 
-        $shippingCompany = null;
-        $trackingNumber = null;
-
-        foreach ($shipment->getAllTracks() as $track) {
-            if ($shippingCompany === null) {
-                $shippingCompany = $track->getTitle() ?: $track->getCarrierCode();
+            foreach ($shipment->getAllTracks() as $track) {
+                if ($shippingCompany === null) {
+                    $shippingCompany = $track->getTitle() ?: $track->getCarrierCode();
+                }
+                if ($trackingNumber === null && $track->getTrackNumber()) {
+                    $trackingNumber = $track->getTrackNumber();
+                }
+                if ($shippingCompany !== null && $trackingNumber !== null) {
+                    break;
+                }
             }
-            if ($trackingNumber === null && $track->getTrackNumber()) {
-                $trackingNumber = $track->getTrackNumber();
+
+            if ($shippingCompany !== null) {
+                $shippingInfo['shipping_company'] = (string) $shippingCompany;
             }
-            if ($shippingCompany !== null && $trackingNumber !== null) {
-                break;
+
+            if ($trackingNumber !== null) {
+                $shippingInfo['tracking_number'] = (string) $trackingNumber;
             }
         }
 
-        if ($shippingCompany !== null) {
-            $body['shipping_company'] = (string) $shippingCompany;
+        if ($shippingInfo !== []) {
+            $body['shipping_info'] = $shippingInfo;
+        }
+    }
+
+    /**
+     * Checks whether sending the invoice would bill more than the order total.
+     *
+     * Magento can end up with two full invoices for one order, e.g. when a 3rd-party auto-invoice module
+     * runs in two parallel requests. The Mondu API does not reliably reject the second one: it validates
+     * the amount before the first invoice is persisted on its side, so both get billed to the buyer.
+     *
+     * @param OrderInterface $order
+     * @param InvoiceInterface $invoice
+     * @param array $invoiceMapping Invoices already sent to Mondu, keyed by increment ID
+     * @return bool
+     */
+    public function exceedsOrderAmount(OrderInterface $order, InvoiceInterface $invoice, array $invoiceMapping): bool
+    {
+        $sentIds = [];
+        foreach ($invoiceMapping as $item) {
+            if (($item['state'] ?? null) !== 'canceled' && isset($item['local_id'])) {
+                $sentIds[] = (string) $item['local_id'];
+            }
         }
 
-        if ($trackingNumber !== null) {
-            $body['tracking_number'] = (string) $trackingNumber;
+        $sentCents = 0;
+        foreach ($order->getInvoiceCollection() as $sentInvoice) {
+            if (in_array((string) $sentInvoice->getEntityId(), $sentIds, true)) {
+                $sentCents += (int) round((float) $sentInvoice->getBaseGrandTotal() * 100);
+            }
         }
+
+        $invoiceCents = (int) round((float) $invoice->getBaseGrandTotal() * 100);
+        $orderCents = (int) round((float) $order->getBaseGrandTotal() * 100);
+
+        if ($sentCents + $invoiceCents <= $orderCents + self::ROUNDING_TOLERANCE_CENTS) {
+            return false;
+        }
+
+        $this->monduFileLogger->info(
+            'InvoiceOrderHelper: invoice skipped, it would exceed the order total',
+            [
+                'orderNumber' => $order->getIncrementId(),
+                'invoiceNumber' => $invoice->getIncrementId(),
+                'invoice_cents' => $invoiceCents,
+                'already_sent_cents' => $sentCents,
+                'order_cents' => $orderCents,
+            ]
+        );
+
+        return true;
     }
 
     /**
@@ -362,9 +447,9 @@ class InvoiceOrderHelper
      * @param string $monduId
      * @param array $data
      * @throws LocalizedException
-     * @return bool
+     * @return void
      */
-    private function handleInvoiceOrderErrors(string $monduId, array $data): bool
+    private function handleInvoiceOrderErrors(string $monduId, array $data): void
     {
         if (!$data) {
             $this->monduLogHelper->updateLogSkipObserver($monduId, true);
@@ -385,15 +470,16 @@ class InvoiceOrderHelper
                 ['errors' => $data['errors'], 'monduId' => $monduId]
             );
 
-            if ($errorName === 'external_reference_id' && str_contains($errorDetails, 'must be unique')) {
-                $this->monduFileLogger->info(
-                    'InvoiceOrderHelper: Invoice already exists in Mondu (duplicate external_reference_id)',
-                    ['monduId' => $monduId]
+            if ($this->isDuplicateInvoiceError($data)) {
+                // Reached only when Mondu holds the number but not on this order,
+                // see resolveDuplicateInvoice(). Failing here rolls back the
+                // shipment, so Magento does not ship what Mondu has not invoiced.
+                throw new LocalizedException(
+                    __(
+                        'Mondu: an invoice with this number is already registered at Mondu '
+                        . 'for another order. Please check the invoice number and try again.'
+                    )
                 );
-                $this->messageManager->addWarningMessage(
-                    __('Mondu: Invoice with this ID was already registered. Skipping duplicate.')
-                );
-                return false;
             }
 
             $this->messageManager->addErrorMessage(
@@ -403,8 +489,71 @@ class InvoiceOrderHelper
                 __('Mondu: %1 - %2', $errorName, $errorDetails)
             );
         }
+    }
 
-        return true;
+    /**
+     * Turns a duplicate invoice answer into the invoice Mondu already holds.
+     *
+     * Mondu may have created the invoice while its answer got lost, for example on
+     * a timeout. Every retry of the shipment then gets "external_reference_id must
+     * be unique", and the order could never ship. When the order at Mondu holds an
+     * invoice with this number, that invoice is the result of the earlier attempt,
+     * so it is returned as if Mondu had just created it and the mapping is written
+     * as usual. Any other answer is returned unchanged.
+     *
+     * @param string $monduId
+     * @param int $storeId
+     * @param string $invoiceNumber
+     * @param array $data Answer of the create invoice request
+     * @return array
+     */
+    private function resolveDuplicateInvoice(string $monduId, int $storeId, string $invoiceNumber, array $data): array
+    {
+        if (!$this->isDuplicateInvoiceError($data)) {
+            return $data;
+        }
+
+        try {
+            $invoices = (array) $this->requestFactory->create(RequestFactory::ORDER_INVOICES, $storeId)
+                ->process(['order_uuid' => $monduId]);
+        } catch (Exception $e) {
+            $this->monduFileLogger->error('InvoiceOrderHelper: could not read the invoices of the Mondu order', [
+                'monduId' => $monduId,
+                'invoiceNumber' => $invoiceNumber,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $data;
+        }
+
+        foreach ($invoices as $invoice) {
+            if ((string) ($invoice['invoice_number'] ?? '') === $invoiceNumber && isset($invoice['uuid'])) {
+                $this->monduFileLogger->info('InvoiceOrderHelper: invoice is already at Mondu, linking it', [
+                    'monduId' => $monduId,
+                    'invoiceNumber' => $invoiceNumber,
+                    'invoiceUuid' => $invoice['uuid'],
+                ]);
+
+                return ['invoice' => $invoice];
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * True when Mondu refused the invoice because its number is already taken.
+     *
+     * @param array $data
+     * @return bool
+     */
+    private function isDuplicateInvoiceError(array $data): bool
+    {
+        $error = $data['errors'][0] ?? null;
+
+        return is_array($error)
+            && ($error['name'] ?? null) === 'external_reference_id'
+            && str_contains((string) ($error['details'] ?? ''), 'must be unique');
     }
 
     /**
@@ -466,6 +615,22 @@ class InvoiceOrderHelper
                     continue;
                 }
 
+                $orderItem = $i->getOrderItem();
+                if ($orderItem && $orderItem->getIsVirtual()) {
+                    // Virtual/deposit products are never part of a shipment (Magento excludes them
+                    // by design), so they must not participate in the ship-vs-invoice quantity
+                    // reconciliation - otherwise a full invoice + physical-only shipment falsely
+                    // throws "Invalid shipment amount" and rolls back the shipment (PT-4290).
+                    $this->monduFileLogger->info(
+                        'InvoiceOrderHelper: validateQuantities - skipping virtual item',
+                        [
+                            'orderNumber' => $order->getIncrementId(),
+                            'sku' => $i->getSku(),
+                        ]
+                    );
+                    continue;
+                }
+
                 if (!isset($invoiceSkuQtyArray[$i->getSku()])) {
                     $invoiceSkuQtyArray[$i->getSku()] = 0;
                 }
@@ -474,14 +639,41 @@ class InvoiceOrderHelper
             }
         }
 
+        $this->monduFileLogger->info(
+            'InvoiceOrderHelper: validateQuantities',
+            [
+                'orderNumber' => $order->getIncrementId(),
+                'shipment_quantities' => $shipSkuQtyArray,
+                'invoice_quantities' => $invoiceSkuQtyArray,
+            ]
+        );
+
         foreach ($shipSkuQtyArray as $key => $shipSkuQty) {
             if (!isset($invoiceSkuQtyArray[$key]) || $invoiceSkuQtyArray[$key] != $shipSkuQty) {
+                $this->monduFileLogger->info(
+                    'InvoiceOrderHelper: validateQuantities - shipment SKU not matched in invoice',
+                    [
+                        'orderNumber' => $order->getIncrementId(),
+                        'sku' => $key,
+                        'ship_qty' => $shipSkuQty,
+                        'invoice_qty' => $invoiceSkuQtyArray[$key] ?? null,
+                    ]
+                );
                 throw new LocalizedException(__('Mondu: Invalid shipment amount'));
             }
         }
 
         foreach ($invoiceSkuQtyArray as $key => $invoiceSkuQty) {
             if (!isset($shipSkuQtyArray[$key]) || $shipSkuQtyArray[$key] != $invoiceSkuQty) {
+                $this->monduFileLogger->info(
+                    'InvoiceOrderHelper: validateQuantities - invoice SKU not matched in shipment',
+                    [
+                        'orderNumber' => $order->getIncrementId(),
+                        'sku' => $key,
+                        'invoice_qty' => $invoiceSkuQty,
+                        'ship_qty' => $shipSkuQtyArray[$key] ?? null,
+                    ]
+                );
                 throw new LocalizedException(__('Mondu: Invalid shipment amount'));
             }
         }

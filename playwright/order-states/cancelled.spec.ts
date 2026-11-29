@@ -26,12 +26,8 @@ test('Customer cancels on Mondu → redirected to cart with error message', asyn
   await selectPaymentMethod(page, 'mondu')
   await placeOrder(page)
 
-  // Wait for Mondu hosted checkout (pay.demo.mondu.ai) or widget
-  try {
-    await page.waitForURL('**mondu.ai/**', { timeout: 30_000 })
-  } catch {
-    // May be widget flow — look for cancel button in modal
-  }
+  // Wait for Mondu hosted checkout (pay.demo.mondu.ai)
+  await page.waitForURL('**mondu.ai/**', { timeout: 30_000 })
 
   // Click cancel on Mondu checkout
   const cancelBtn = page.locator('button:has-text("Cancel"), a:has-text("Cancel"), [data-action="cancel"]')
@@ -46,7 +42,7 @@ test('Customer cancels on Mondu → redirected to cart with error message', asyn
   // Should land back on cart or checkout with error
   await page.waitForURL(/checkout\/cart|mondu\/payment_checkout\/cancel/, { timeout: 30_000 })
 
-  const errorMessage = page.locator('.message-error, .messages .message, .error-message')
+  const errorMessage = page.locator('.message-error, .error-message').first()
   await expect(errorMessage).toBeVisible({ timeout: 15_000 })
   await expect(errorMessage).toContainText(/canceled|cancelled/i)
 })

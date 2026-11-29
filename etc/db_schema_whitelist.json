@@ -15,7 +15,8 @@
             "is_confirmed": true,
             "payment_method": true,
             "authorized_net_term": true,
-            "external_data": true
+            "external_data": true,
+            "order_flow": true
         },
         "index": {
             "MONDU_TRANSACTIONS_CUSTOMER_ID": true
@@ -61,6 +62,25 @@
         "constraint": {
             "PRIMARY": true,
             "MONDU_BUYERS_CUSTOMER_WEBSITE": true
+        }
+    },
+    "mondu_pending_checkouts": {
+        "column": {
+            "entity_id": true,
+            "order_uuid": true,
+            "quote_id": true,
+            "store_id": true,
+            "created_at": true,
+            "processed_at": true,
+            "attempts": true,
+            "next_attempt_at": true
+        },
+        "index": {
+            "MONDU_PENDING_CHECKOUTS_PROCESSED_AT_CREATED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "MONDU_PENDING_CHECKOUTS_ORDER_UUID": true
         }
     },
     "sales_order": {

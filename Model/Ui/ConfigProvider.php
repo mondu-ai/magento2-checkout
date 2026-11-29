@@ -27,7 +27,15 @@ class ConfigProvider implements ConfigProviderInterface
 
     public const API_URL = 'https://api.mondu.ai/api/v1';
     public const SANDBOX_API_URL = 'https://api.demo.mondu.ai/api/v1';
+
+    /**
+     * @deprecated 2.9.2 This constant will be removed in version 2.9.3 without replacement, see getSdkUrl()
+     */
     public const SDK_URL = 'https://checkout.mondu.ai/widget.js';
+
+    /**
+     * @deprecated 2.9.2 This constant will be removed in version 2.9.3 without replacement, see getSdkUrl()
+     */
     public const SANDBOX_SDK_URL = 'https://checkout.demo.mondu.ai/widget.js';
 
     public const AUTHORIZATION_STATE_FLOW = 'authorization_flow';
@@ -62,6 +70,11 @@ class ConfigProvider implements ConfigProviderInterface
     /**
      * Returns the widget SDK URL based on the current mode.
      *
+     * Nothing in this module uses it any more. Hyvä Checkout below 1.0.8 calls
+     * it from its payment component, and a manual install bypasses the composer
+     * conflict that would stop that pairing, so it stays for one release.
+     *
+     * @deprecated 2.9.2 This method will be removed in version 2.9.3 without replacement
      * @return string
      */
     public function getSdkUrl(): string
@@ -273,6 +286,44 @@ class ConfigProvider implements ConfigProviderInterface
     }
 
     /**
+     * Net terms the merchant lets buyers choose from for one payment method.
+     *
+     * Configured per method because a merchant's terms differ per method, and
+     * order creation refuses the wrong pairing. Empty means the feature is off
+     * for that method and the plugin sends no net term at all, so the Mondu
+     * account keeps applying whatever it applies today.
+     *
+     * @param string $methodCode Magento payment method code, e.g. "mondu"
+     * @param int|null $storeId
+     * @return int[]
+     */
+    public function getAvailableNetTerms(string $methodCode, ?int $storeId = null): array
+    {
+        $configured = $this->scopeConfig->getValue(
+            'payment/' . $methodCode . '/available_net_terms',
+            ScopeInterface::SCOPE_STORE,
+            $storeId ?? $this->contextCode
+        );
+
+        if ($configured === null || $configured === '') {
+            return [];
+        }
+
+        $netTerms = [];
+        foreach (explode(',', (string) $configured) as $value) {
+            $value = trim($value);
+            if ($value !== '' && ctype_digit($value)) {
+                $netTerms[] = (int) $value;
+            }
+        }
+
+        $netTerms = array_values(array_unique($netTerms));
+        sort($netTerms);
+
+        return $netTerms;
+    }
+
+    /**
      * Returns the PDF invoice download URL.
      *
      * @param string $orderUid
@@ -281,7 +332,27 @@ class ConfigProvider implements ConfigProviderInterface
      */
     public function getPdfUrl(string $orderUid, string $invoiceId): string
     {
-        return $this->urlBuilder->getBaseUrl() . 'mondu/index/invoice?id=' . $orderUid . '&r=' . $invoiceId;
+        return $this->urlBuilder->getBaseUrl() . 'mondu/index/invoice?' . http_build_query([
+            'id' => $orderUid,
+            'r' => $invoiceId,
+            't' => $this->getPdfToken($orderUid, $invoiceId),
+        ]);
+    }
+
+    /**
+     * Returns the token that authorizes the download of one invoice PDF.
+     *
+     * The PDF link is sent to Mondu and fetched without a session, so the token is
+     * what proves the link was issued here. It is an HMAC keyed with the Magento
+     * deployment key, so rotating that key revokes every link issued before.
+     *
+     * @param string $orderUid
+     * @param string $invoiceId
+     * @return string
+     */
+    public function getPdfToken(string $orderUid, string $invoiceId): string
+    {
+        return $this->encryptor->hash('mondu_invoice_pdf|' . $orderUid . '|' . $invoiceId);
     }
 
     /**
@@ -316,33 +387,28 @@ class ConfigProvider implements ConfigProviderInterface
         return [
             'payment' => [
                 self::CODE => [
-                    'sdkUrl' => $this->getSdkUrl(),
                     'monduCheckoutTokenUrl' => $this->urlBuilder->getUrl('mondu/payment_checkout/token'),
                     'description' => $descriptionMondu,
                     'title' => __($this->scopeConfig->getValue('payment/mondu/title', ScopeInterface::SCOPE_STORE)),
                 ],
                 self::SEPA_CODE => [
-                    'sdkUrl' => $this->getSdkUrl(),
                     'monduCheckoutTokenUrl' => $this->urlBuilder->getUrl('mondu/payment_checkout/token'),
                     'description' => $descriptionMondusepa,
                     'title' => __($this->scopeConfig->getValue('payment/mondusepa/title', ScopeInterface::SCOPE_STORE)),
                 ],
                 self::INSTALLMENT_CODE => [
-                    'sdkUrl' => $this->getSdkUrl(),
                     'monduCheckoutTokenUrl' => $this->urlBuilder->getUrl('mondu/payment_checkout/token'),
                     'description' => $descriptionMonduinstallment,
                     'title' => __($this->scopeConfig
                         ->getValue('payment/monduinstallment/title', ScopeInterface::SCOPE_STORE)),
                 ],
                 self::INSTALLMENT_BY_INVOICE_CODE => [
-                    'sdkUrl' => $this->getSdkUrl(),
                     'monduCheckoutTokenUrl' => $this->urlBuilder->getUrl('mondu/payment_checkout/token'),
                     'description' => $descriptionMonduinstallmentByInvoice,
                     'title' => __($this->scopeConfig
                         ->getValue('payment/monduinstallmentbyinvoice/title', ScopeInterface::SCOPE_STORE)),
                 ],
                 self::PAY_NOW_CODE => [
-                    'sdkUrl' => $this->getSdkUrl(),
                     'monduCheckoutTokenUrl' => $this->urlBuilder->getUrl('mondu/payment_checkout/token'),
                     'description' => $descriptionMonduPayNow,
                     'title' => __($this->scopeConfig
