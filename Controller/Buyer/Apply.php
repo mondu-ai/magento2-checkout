@@ -22,6 +22,11 @@ use Mondu\Mondu\Model\Ui\ConfigProvider;
 class Apply implements ActionInterface
 {
     /**
+     * Languages the Mondu onboarding page supports; for other locales Mondu falls back to English.
+     */
+    private const SUPPORTED_LANGUAGES = ['en', 'de', 'nl', 'fr', 'el', 'es'];
+
+    /**
      * @param JsonFactory $jsonFactory
      * @param CustomerSession $customerSession
      * @param CustomerRepositoryInterface $customerRepository
@@ -144,8 +149,7 @@ class Apply implements ActionInterface
 
             $locale = $this->storeManager->getStore()->getConfig('general/locale/code') ?: 'en_US';
             $langCode = substr($locale, 0, 2);
-            $supportedLanguages = ['en', 'de', 'nl', 'fr', 'es', 'it'];
-            if (in_array($langCode, $supportedLanguages)) {
+            if (in_array($langCode, self::SUPPORTED_LANGUAGES, true)) {
                 $payload['language'] = $langCode;
             }
 
