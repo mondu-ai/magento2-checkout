@@ -253,6 +253,16 @@ class BuyerStatus
      */
     public function updatePurchasingLimit(string $buyerUuid, array $limitData): void
     {
+        $purchasingLimit = $limitData['purchasing_limit'] ?? null;
+        if (!is_array($purchasingLimit)) {
+            // An error response (e.g. {"errors": [...]}) must not wipe the stored limits.
+            $this->logger->warning('Purchasing limit response has no purchasing_limit, keeping stored limits', [
+                'buyer_uuid' => $buyerUuid,
+                'response' => $limitData,
+            ]);
+            return;
+        }
+
         $collection = $this->buyerCollectionFactory->create();
         $collection->addFieldToFilter('buyer_uuid', $buyerUuid);
         $collection->setPageSize(1);
@@ -264,8 +274,6 @@ class BuyerStatus
 
         $buyer = $this->buyerFactory->create();
         $this->buyerResource->load($buyer, $item->getId());
-
-        $purchasingLimit = $limitData['purchasing_limit'] ?? $limitData;
 
         $buyer->setData('purchasing_limit_cents', $purchasingLimit['purchasing_limit_cents'] ?? null);
         $buyer->setData('balance_cents', $purchasingLimit['balance_cents'] ?? null);
