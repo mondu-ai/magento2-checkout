@@ -1,6 +1,8 @@
 <?php
 /**
  * @var \Mondu\Mondu\Block\Customer\BuyerAccount $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
  */
 
 $buyerState = $block->getBuyerState();
@@ -53,7 +55,7 @@ $gdprUrl = $block->getGdprUrl();
             </div>
 
             <button type="button"
-                    class="action primary mondu-apply-btn"
+                    class="action primary btn btn-primary mondu-apply-btn"
                     id="mondu-apply-button"
                     data-apply-url="<?= $block->escapeUrl($applyUrl) ?>">
                 <span><?= $block->escapeHtml(__('Apply Now')) ?></span>
@@ -147,10 +149,51 @@ $gdprUrl = $block->getGdprUrl();
     <?php endif; ?>
 </div>
 
-<script type="text/x-magento-init">
-{
-    "#mondu-apply-button": {
-        "Mondu_Mondu/js/buyer/apply": {}
+<?php
+// Plain script without RequireJS, so the page works on Luma and Hyvä storefronts alike.
+$consentMessage = $escaper->escapeJs(__('Please accept the data processing consent before applying.'));
+$errorMessage = $escaper->escapeJs(__('An error occurred while processing your application. Please try again.'));
+$scriptString = <<<JS
+(function () {
+    var button = document.getElementById('mondu-apply-button');
+    if (!button) {
+        return;
     }
-}
-</script>
+    button.addEventListener('click', function (event) {
+        event.preventDefault();
+        var consent = document.getElementById('mondu-gdpr-consent');
+        if (!consent || !consent.checked) {
+            alert('{$consentMessage}');
+            return;
+        }
+        button.disabled = true;
+        button.classList.add('disabled');
+        var enable = function (message) {
+            button.disabled = false;
+            button.classList.remove('disabled');
+            alert(message || '{$errorMessage}');
+        };
+        fetch(button.getAttribute('data-apply-url'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: 'gdpr_consent=1'
+        }).then(function (response) {
+            return response.json();
+        }).then(function (data) {
+            if (data.success && data.hosted_page_url) {
+                window.location.href = data.hosted_page_url;
+            } else {
+                enable(data.message);
+            }
+        }).catch(function () {
+            enable();
+        });
+    });
+})();
+JS;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $scriptString, false) ?>

@@ -123,13 +123,18 @@ test.describe.serial('Buyer Onboarding', () => {
 
     const applyBtn = page.locator('#mondu-apply-button')
     if (await applyBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      page.on('dialog', async (dialog) => {
-        expect(dialog.message()).toContain('consent')
+      // Without consent the page warns (in the store language) and sends nothing.
+      const applyRequests: string[] = []
+      page.on('request', (r) => { if (r.url().includes('/mondu/buyer/apply')) applyRequests.push(r.url()) })
+      const dialogShown = page.waitForEvent('dialog').then(async (dialog) => {
+        expect(dialog.message()).toBeTruthy()
         await dialog.accept()
       })
 
       await applyBtn.click()
+      await dialogShown
       await expect(applyBtn).not.toHaveClass(/disabled/)
+      expect(applyRequests).toHaveLength(0)
     }
   })
 
@@ -174,7 +179,7 @@ async function applyFromAccountPage(page: Page) {
       : route.continue()
   )
   await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
-  // The click handler is attached by RequireJS; clicking earlier does nothing.
+  // Wait until the page scripts ran, so the click handler is attached.
   await page.waitForLoadState('networkidle')
   await page.locator('#mondu-gdpr-consent').check()
   await page.locator('#mondu-apply-button').click()
