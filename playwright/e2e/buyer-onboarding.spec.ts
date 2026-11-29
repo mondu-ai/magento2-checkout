@@ -259,6 +259,12 @@ test.describe.serial('Buyer onboarding states and webhooks', () => {
     expect(answer.message).toBeTruthy()
   })
 
+  test('returning to the success URL after the webhook keeps the approval', async ({ page }) => {
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/success`)
+    await expect(page.locator('.mondu-buyer-approved')).toBeVisible()
+  })
+
   test('buyer/limit_updated stores the limits sent as strings', async ({ page, request }) => {
     const response = await sendWebhook(
       request,
@@ -306,6 +312,12 @@ test.describe('Buyer webhook edge cases', () => {
   test('buyer webhook without references is rejected with 400', async ({ request }) => {
     const payload = { topic: 'buyer/accepted', buyer: { state: 'accepted' } }
     const response = await sendWebhook(request, 'buyer/accepted', payload, WEBHOOK_SECRET)
+    expect(response.status()).toBe(400)
+  })
+
+  test('buyer webhook with a malformed buyer is rejected with 400', async ({ request }) => {
+    const payload = { topic: 'buyer/limit_updated', buyer: 'not-an-object' }
+    const response = await sendWebhook(request, 'buyer/limit_updated', payload, WEBHOOK_SECRET)
     expect(response.status()).toBe(400)
   })
 

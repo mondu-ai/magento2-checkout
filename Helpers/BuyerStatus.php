@@ -6,7 +6,6 @@ namespace Mondu\Mondu\Helpers;
 
 use Magento\Framework\Serialize\SerializerInterface;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
-use Mondu\Mondu\Model\Buyer;
 use Mondu\Mondu\Model\BuyerFactory;
 use Mondu\Mondu\Model\ResourceModel\Buyer as BuyerResource;
 use Mondu\Mondu\Model\ResourceModel\Buyer\CollectionFactory as BuyerCollectionFactory;
@@ -114,6 +113,7 @@ class BuyerStatus
      * Marks the application as submitted after the buyer returned from the hosted page.
      *
      * Only a record still in "initiated" moves to "pending"; a state set by a webhook stays.
+     * The condition sits in the UPDATE itself, so a webhook arriving at the same time is not overwritten.
      *
      * @param int $customerId
      * @param int $websiteId
@@ -121,20 +121,23 @@ class BuyerStatus
      */
     public function markSubmitted(int $customerId, int $websiteId): void
     {
-        $existing = $this->getBuyerForCustomer($customerId, $websiteId);
-        if (!$existing || $existing['state'] !== self::STATE_INITIATED) {
-            return;
+        $connection = $this->buyerResource->getConnection();
+        $changed = $connection->update(
+            $this->buyerResource->getMainTable(),
+            ['state' => self::STATE_PENDING],
+            [
+                'customer_id = ?' => $customerId,
+                'website_id = ?' => $websiteId,
+                'state = ?' => self::STATE_INITIATED,
+            ]
+        );
+
+        if ($changed > 0) {
+            $this->logger->info('Buyer application submitted', [
+                'customer_id' => $customerId,
+                'website_id' => $websiteId,
+            ]);
         }
-
-        $buyer = $this->buyerFactory->create();
-        $this->buyerResource->load($buyer, $existing['entity_id']);
-        $buyer->setData('state', self::STATE_PENDING);
-        $this->buyerResource->save($buyer);
-
-        $this->logger->info('Buyer application submitted', [
-            'customer_id' => $customerId,
-            'website_id' => $websiteId,
-        ]);
     }
 
     /**
@@ -152,27 +155,28 @@ class BuyerStatus
         string $state,
         ?string $companyName = null
     ): bool {
-        $buyers = $this->findBuyersForWebhook($externalReferenceId, $buyerUuid);
-
-        foreach ($buyers as $buyer) {
-            if ($buyerUuid) {
-                $buyer->setData('buyer_uuid', $buyerUuid);
-            }
-            $buyer->setData('state', $state);
-            if ($companyName) {
-                $buyer->setData('company_name', $companyName);
-            }
-            $this->buyerResource->save($buyer);
+        $ids = $this->findBuyerIdsForWebhook($externalReferenceId, $buyerUuid);
+        if ($ids === []) {
+            return false;
         }
+
+        $data = ['state' => $state];
+        if ($buyerUuid) {
+            $data['buyer_uuid'] = $buyerUuid;
+        }
+        if ($companyName) {
+            $data['company_name'] = $companyName;
+        }
+        $this->updateColumns($ids, $data);
 
         $this->logger->info('Buyer records updated from webhook', [
             'external_reference_id' => $externalReferenceId,
             'buyer_uuid' => $buyerUuid,
             'state' => $state,
-            'records' => count($buyers),
+            'records' => count($ids),
         ]);
 
-        return $buyers !== [];
+        return true;
     }
 
     /**
@@ -188,30 +192,39 @@ class BuyerStatus
      */
     public function updateLimitFromWebhook(?string $externalReferenceId, ?string $buyerUuid, array $limitData): bool
     {
-        $buyers = $this->loadBuyersBy('buyer_uuid', $buyerUuid);
-        foreach ($this->loadBuyersBy('external_reference_id', $externalReferenceId) as $id => $buyer) {
-            $buyers[$id] = $buyer;
-        }
+        $ids = array_values(array_unique(array_merge(
+            $this->findBuyerIdsBy('buyer_uuid', $buyerUuid),
+            $this->findBuyerIdsBy('external_reference_id', $externalReferenceId)
+        )));
 
-        if ($buyers === []) {
+        if ($ids === []) {
             $this->logRecordNotFound($externalReferenceId, $buyerUuid);
             return false;
         }
 
-        foreach ($buyers as $buyer) {
-            foreach (['purchasing_limit_cents', 'balance_cents', 'max_purchase_value_cents'] as $field) {
-                if (isset($limitData[$field]) && is_numeric($limitData[$field])) {
-                    $buyer->setData($field, (int) $limitData[$field]);
-                }
+        $data = [];
+        foreach (['purchasing_limit_cents', 'balance_cents', 'max_purchase_value_cents'] as $field) {
+            $cents = $this->toCents($limitData[$field] ?? null);
+            if ($cents !== null) {
+                $data[$field] = $cents;
             }
-            $buyer->setData('purchasing_limit_updated_at', date('Y-m-d H:i:s'));
-            $this->buyerResource->save($buyer);
         }
+
+        if ($data === []) {
+            $this->logger->warning('buyer/limit_updated webhook has no valid amounts', [
+                'external_reference_id' => $externalReferenceId,
+                'buyer_uuid' => $buyerUuid,
+            ]);
+            return true;
+        }
+
+        $data['purchasing_limit_updated_at'] = date('Y-m-d H:i:s');
+        $this->updateColumns($ids, $data);
 
         $this->logger->info('Buyer limits updated from webhook', [
             'external_reference_id' => $externalReferenceId,
             'buyer_uuid' => $buyerUuid,
-            'records' => count($buyers),
+            'records' => count($ids),
         ]);
 
         return true;
@@ -236,18 +249,17 @@ class BuyerStatus
             return;
         }
 
-        foreach ($this->loadBuyersBy('buyer_uuid', $buyerUuid) as $buyer) {
-            $buyer->setData('purchasing_limit_cents', $purchasingLimit['purchasing_limit_cents'] ?? null);
-            $buyer->setData('balance_cents', $purchasingLimit['balance_cents'] ?? null);
-            $buyer->setData('max_purchase_value_cents', $purchasingLimit['max_purchase_value_cents'] ?? null);
-
-            if (isset($purchasingLimit['eligible_terms'])) {
-                $buyer->setData('eligible_terms', $this->serializer->serialize($purchasingLimit['eligible_terms']));
-            }
-
-            $buyer->setData('purchasing_limit_updated_at', date('Y-m-d H:i:s'));
-            $this->buyerResource->save($buyer);
+        $data = [
+            'purchasing_limit_cents' => $this->toCents($purchasingLimit['purchasing_limit_cents'] ?? null),
+            'balance_cents' => $this->toCents($purchasingLimit['balance_cents'] ?? null),
+            'max_purchase_value_cents' => $this->toCents($purchasingLimit['max_purchase_value_cents'] ?? null),
+            'purchasing_limit_updated_at' => date('Y-m-d H:i:s'),
+        ];
+        if (isset($purchasingLimit['eligible_terms'])) {
+            $data['eligible_terms'] = $this->serializer->serialize($purchasingLimit['eligible_terms']);
         }
+
+        $this->updateColumns($this->findBuyerIdsBy('buyer_uuid', $buyerUuid), $data);
     }
 
     /**
@@ -258,30 +270,30 @@ class BuyerStatus
      *
      * @param string|null $externalReferenceId
      * @param string|null $buyerUuid
-     * @return Buyer[]
+     * @return int[]
      */
-    private function findBuyersForWebhook(?string $externalReferenceId, ?string $buyerUuid): array
+    private function findBuyerIdsForWebhook(?string $externalReferenceId, ?string $buyerUuid): array
     {
-        $buyers = $this->loadBuyersBy('external_reference_id', $externalReferenceId);
-        if ($buyers === []) {
-            $buyers = $this->loadBuyersBy('buyer_uuid', $buyerUuid);
+        $ids = $this->findBuyerIdsBy('external_reference_id', $externalReferenceId);
+        if ($ids === []) {
+            $ids = $this->findBuyerIdsBy('buyer_uuid', $buyerUuid);
         }
 
-        if ($buyers === []) {
+        if ($ids === []) {
             $this->logRecordNotFound($externalReferenceId, $buyerUuid);
         }
 
-        return $buyers;
+        return $ids;
     }
 
     /**
-     * Loads all buyer records with the given field value, keyed by entity id.
+     * Returns the ids of all buyer records with the given field value.
      *
      * @param string $field
      * @param string|null $value
-     * @return Buyer[]
+     * @return int[]
      */
-    private function loadBuyersBy(string $field, ?string $value): array
+    private function findBuyerIdsBy(string $field, ?string $value): array
     {
         if ($value === null || $value === '') {
             return [];
@@ -290,14 +302,43 @@ class BuyerStatus
         $collection = $this->buyerCollectionFactory->create();
         $collection->addFieldToFilter($field, $value);
 
-        $buyers = [];
-        foreach ($collection->getAllIds() as $id) {
-            $buyer = $this->buyerFactory->create();
-            $this->buyerResource->load($buyer, $id);
-            $buyers[(int) $id] = $buyer;
+        return array_map('intval', $collection->getAllIds());
+    }
+
+    /**
+     * Writes only the given columns, so concurrent webhooks for one record do not overwrite each other.
+     *
+     * @param int[] $ids
+     * @param array $data
+     * @return void
+     */
+    private function updateColumns(array $ids, array $data): void
+    {
+        if ($ids === []) {
+            return;
         }
 
-        return $buyers;
+        $this->buyerResource->getConnection()->update(
+            $this->buyerResource->getMainTable(),
+            $data,
+            ['entity_id IN (?)' => $ids]
+        );
+    }
+
+    /**
+     * Converts an amount from Mondu (int or numeric string) to cents that fit the unsigned int columns.
+     *
+     * @param mixed $value
+     * @return int|null Null when the value is missing or out of range
+     */
+    private function toCents($value): ?int
+    {
+        if (!is_int($value) && !(is_string($value) && preg_match('/^\d+$/', $value))) {
+            return null;
+        }
+
+        $cents = (int) $value;
+        return $cents <= 4294967295 ? $cents : null;
     }
 
     /**

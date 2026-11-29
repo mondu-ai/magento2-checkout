@@ -811,6 +811,7 @@ class Index implements ActionInterface
     {
         [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
         $companyName = $params['buyer']['company_name'] ?? null;
+        $companyName = is_string($companyName) && $companyName !== '' ? $companyName : null;
 
         $this->monduFileLogger->info('Processing buyer state webhook', [
             'topic' => $params['topic'] ?? null,
@@ -827,7 +828,7 @@ class Index implements ActionInterface
             $externalRefId,
             $buyerUuid,
             $state,
-            $companyName !== null ? (string) $companyName : null
+            $companyName
         );
 
         if ($updated && $state === BuyerStatus::STATE_ACCEPTED && $buyerUuid) {
@@ -872,7 +873,8 @@ class Index implements ActionInterface
             return [['message' => 'Missing required fields', 'error' => 1], 400];
         }
 
-        $this->buyerStatusHelper->updateLimitFromWebhook($externalRefId, $buyerUuid, $params['buyer']);
+        // getBuyerReferences() found a reference, so "buyer" is an array here.
+        $this->buyerStatusHelper->updateLimitFromWebhook($externalRefId, $buyerUuid, (array) $params['buyer']);
 
         return [['message' => 'ok', 'error' => 0], 200];
     }
@@ -886,8 +888,11 @@ class Index implements ActionInterface
     private function getBuyerReferences(array $params): array
     {
         $buyer = is_array($params['buyer'] ?? null) ? $params['buyer'] : [];
-        $buyerUuid = isset($buyer['uuid']) && $buyer['uuid'] !== '' ? (string) $buyer['uuid'] : null;
-        $externalRefId = isset($buyer['external_reference_id']) && $buyer['external_reference_id'] !== ''
+        $buyerUuid = isset($buyer['uuid']) && is_scalar($buyer['uuid']) && $buyer['uuid'] !== ''
+            ? (string) $buyer['uuid']
+            : null;
+        $externalRefId = isset($buyer['external_reference_id']) && is_scalar($buyer['external_reference_id'])
+            && $buyer['external_reference_id'] !== ''
             ? (string) $buyer['external_reference_id']
             : null;
 
