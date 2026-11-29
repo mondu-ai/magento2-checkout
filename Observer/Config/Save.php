@@ -25,13 +25,17 @@ class Save implements ObserverInterface
      * order/authorized belongs here because of async (admin) orders: Mondu
      * approves them before the buyer confirms by email, and without this topic
      * the order never leaves the transient `processing` state on our side.
+     * The buyer topics carry the result of buyer onboarding (Digital Trade Account).
      */
     private const SUBSCRIPTIONS = [
         'order/confirmed',
         'order/authorized',
         'order/declined',
         'order/pending',
-        'buyer/onboarded',
+        'buyer/accepted',
+        'buyer/pending',
+        'buyer/declined',
+        'buyer/limit_updated',
     ];
 
     /**

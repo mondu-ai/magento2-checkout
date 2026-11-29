@@ -42,6 +42,16 @@ class Index implements ActionInterface
     ];
 
     /**
+     * Buyer topics and the onboarding state each one sets; buyer/limit_updated sets no state.
+     */
+    private const BUYER_STATE_TOPICS = [
+        'buyer/accepted' => BuyerStatus::STATE_ACCEPTED,
+        'buyer/pending' => BuyerStatus::STATE_PENDING,
+        'buyer/declined' => BuyerStatus::STATE_DECLINED,
+    ];
+    private const BUYER_LIMIT_TOPIC = 'buyer/limit_updated';
+
+    /**
      * @param ConfigProvider $monduConfig
      * @param JsonFactory $resultJson
      * @param MonduLogHelper $monduLogHelper
@@ -99,7 +109,7 @@ class Index implements ActionInterface
 
             $topic = $params['topic'] ?? '';
 
-            if ($topic === 'buyer/onboarded') {
+            if (isset(self::BUYER_STATE_TOPICS[$topic]) || $topic === self::BUYER_LIMIT_TOPIC) {
                 $signatureResult = $this->validateBuyerWebhookSignature($content, $headers);
 
                 if ($signatureResult === null) {
@@ -110,7 +120,9 @@ class Index implements ActionInterface
                 }
 
                 [$storeId, $websiteId] = $signatureResult;
-                [$resBody, $resStatus] = $this->handleBuyerOnboarded($params, $storeId, $websiteId);
+                [$resBody, $resStatus] = $topic === self::BUYER_LIMIT_TOPIC
+                    ? $this->handleBuyerLimitUpdated($params)
+                    : $this->handleBuyerStateChanged($params, self::BUYER_STATE_TOPICS[$topic], $storeId, $websiteId);
 
                 return $this->resultJson->create()->setHttpResponseCode($resStatus)->setData($resBody);
             }
@@ -787,40 +799,38 @@ class Index implements ActionInterface
     }
 
     /**
-     * Handles buyer/onboarded webhook topic.
+     * Handles buyer/accepted, buyer/pending and buyer/declined.
      *
      * @param array $params
+     * @param string $state
      * @param int|null $storeId
      * @param int|null $websiteId
      * @return array
      */
-    private function handleBuyerOnboarded(array $params, ?int $storeId, ?int $websiteId): array
+    private function handleBuyerStateChanged(array $params, string $state, ?int $storeId, ?int $websiteId): array
     {
-        $buyerData = $params['buyer'] ?? $params;
-        $buyerUuid = $buyerData['uuid'] ?? $params['buyer_uuid'] ?? null;
-        $buyerState = $buyerData['state'] ?? $params['buyer_state'] ?? null;
-        $externalRefId = $buyerData['external_reference_id'] ?? $params['external_reference_id'] ?? null;
-        $companyName = $buyerData['company_name'] ?? null;
+        [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
+        $companyName = $params['buyer']['company_name'] ?? null;
 
-        $this->monduFileLogger->info('Processing buyer/onboarded webhook', [
+        $this->monduFileLogger->info('Processing buyer state webhook', [
+            'topic' => $params['topic'] ?? null,
             'buyer_uuid' => $buyerUuid,
-            'buyer_state' => $buyerState,
             'external_reference_id' => $externalRefId,
         ]);
 
-        if (!$externalRefId || !$buyerState) {
-            $this->monduFileLogger->warning('buyer/onboarded webhook missing required fields');
+        if (!$externalRefId && !$buyerUuid) {
+            $this->monduFileLogger->warning('Buyer webhook has neither external_reference_id nor uuid');
             return [['message' => 'Missing required fields', 'error' => 1], 400];
         }
 
-        $this->buyerStatusHelper->updateBuyerFromWebhook(
+        $updated = $this->buyerStatusHelper->updateBuyerFromWebhook(
             $externalRefId,
-            $buyerUuid ?? '',
-            $buyerState,
-            $companyName
+            $buyerUuid,
+            $state,
+            $companyName !== null ? (string) $companyName : null
         );
 
-        if ($buyerState === 'accepted' && $buyerUuid) {
+        if ($updated && $state === BuyerStatus::STATE_ACCEPTED && $buyerUuid) {
             try {
                 $request = $this->requestFactory->create(
                     RequestFactory::PURCHASING_LIMIT,
@@ -840,6 +850,48 @@ class Index implements ActionInterface
         }
 
         return [['message' => 'ok', 'error' => 0], 200];
+    }
+
+    /**
+     * Handles buyer/limit_updated.
+     *
+     * @param array $params
+     * @return array
+     */
+    private function handleBuyerLimitUpdated(array $params): array
+    {
+        [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
+
+        $this->monduFileLogger->info('Processing buyer/limit_updated webhook', [
+            'buyer_uuid' => $buyerUuid,
+            'external_reference_id' => $externalRefId,
+        ]);
+
+        if (!$externalRefId && !$buyerUuid) {
+            $this->monduFileLogger->warning('Buyer webhook has neither external_reference_id nor uuid');
+            return [['message' => 'Missing required fields', 'error' => 1], 400];
+        }
+
+        $this->buyerStatusHelper->updateLimitFromWebhook($externalRefId, $buyerUuid, $params['buyer']);
+
+        return [['message' => 'ok', 'error' => 0], 200];
+    }
+
+    /**
+     * Reads the buyer uuid and external reference id from the nested "buyer" object of a buyer webhook.
+     *
+     * @param array $params
+     * @return array [string|null buyerUuid, string|null externalReferenceId]
+     */
+    private function getBuyerReferences(array $params): array
+    {
+        $buyer = is_array($params['buyer'] ?? null) ? $params['buyer'] : [];
+        $buyerUuid = isset($buyer['uuid']) && $buyer['uuid'] !== '' ? (string) $buyer['uuid'] : null;
+        $externalRefId = isset($buyer['external_reference_id']) && $buyer['external_reference_id'] !== ''
+            ? (string) $buyer['external_reference_id']
+            : null;
+
+        return [$buyerUuid, $externalRefId];
     }
 
     /**
