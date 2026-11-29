@@ -11,7 +11,7 @@ $gdprUrl = $block->getGdprUrl();
 ?>
 
 <div class="mondu-buyer-account">
-    <?php if ($buyerState === 'none' || $buyerState === 'declined'): ?>
+    <?php if (in_array($buyerState, ['none', 'initiated', 'declined'], true)): ?>
         <div class="mondu-buyer-apply">
             <div class="mondu-buyer-logo">
                 <img src="<?= $block->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"

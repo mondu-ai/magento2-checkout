@@ -78,17 +78,12 @@ class Apply implements ActionInterface
             $storeId = (int) $this->storeManager->getStore()->getId();
 
             $existing = $this->buyerStatus->getBuyerForCustomer($customerId, $websiteId);
-            if ($existing && $existing['state'] === 'accepted') {
+            if (!$this->buyerStatus->canApply($existing)) {
                 return $result->setData([
                     'success' => false,
-                    'message' => __('You already have an approved Mondu trade account.'),
-                ]);
-            }
-
-            if ($existing && $existing['state'] === 'pending') {
-                return $result->setData([
-                    'success' => false,
-                    'message' => __('Your application is already being reviewed.'),
+                    'message' => $existing['state'] === BuyerStatus::STATE_ACCEPTED
+                        ? __('You already have an approved Mondu trade account.')
+                        : __('Your application is already being reviewed.'),
                 ]);
             }
 

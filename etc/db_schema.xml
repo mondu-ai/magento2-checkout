@@ -50,8 +50,8 @@
                 comment="External Reference Id"/>
         <column xsi:type="varchar" name="onboarding_type" length="50" nullable="false"
                 comment="Onboarding type: hosted_onboarding or trade_account"/>
-        <column xsi:type="varchar" name="state" length="50" nullable="false" default="pending"
-                comment="Buyer state: pending, accepted, declined"/>
+        <column xsi:type="varchar" name="state" length="50" nullable="false" default="initiated"
+                comment="Buyer state: initiated (not submitted yet), pending, accepted, declined"/>
         <column xsi:type="varchar" name="company_name" length="255" nullable="true" comment="Company Name"/>
         <column xsi:type="int" name="purchasing_limit_cents" unsigned="true" nullable="true"
                 comment="Purchasing Limit in cents"/>
