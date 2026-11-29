@@ -174,6 +174,8 @@ async function applyFromAccountPage(page: Page) {
       : route.continue()
   )
   await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+  // The click handler is attached by RequireJS; clicking earlier does nothing.
+  await page.waitForLoadState('networkidle')
   await page.locator('#mondu-gdpr-consent').check()
   await page.locator('#mondu-apply-button').click()
   await expect.poll(() => answer, { timeout: 30_000 }).not.toBeNull()
