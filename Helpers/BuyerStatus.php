@@ -137,10 +137,6 @@ class BuyerStatus
         ]);
     }
 
-
-
-
-
     /**
      * Applies the state from a buyer/accepted, buyer/pending or buyer/declined webhook.
      *
@@ -305,6 +301,8 @@ class BuyerStatus
     }
 
     /**
+     * Logs a buyer webhook that matches no record; Mondu still gets 200.
+     *
      * @param string|null $externalReferenceId
      * @param string|null $buyerUuid
      * @return void
