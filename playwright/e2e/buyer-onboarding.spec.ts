@@ -1,5 +1,10 @@
-import { test, expect, Page } from '@playwright/test'
-import { sendWebhook } from '../helpers/webhook'
+import { test, expect, Page, APIRequestContext } from '@playwright/test'
+import {
+  sendWebhook,
+  buildBuyerStatePayload,
+  buildBuyerLimitUpdatedPayload,
+  BuyerStateTopic,
+} from '../helpers/webhook'
 
 const MAGENTO_URL = (process.env.MAGENTO_URL || '').replace(/\/$/, '')
 const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || ''
@@ -35,7 +40,8 @@ async function loginCustomer(page: Page) {
   await page.waitForSelector('input[name="login[username]"]', { timeout: 15_000 })
   await page.fill('input[name="login[username]"]', TEST_CUSTOMER.email)
   await page.fill('input[name="login[password]"]', TEST_CUSTOMER.password)
-  await page.click('button#send2, fieldset.login button.action.login')
+  // #send2 also exists in the hidden authentication popup, so target the login form
+  await page.locator('#login-form button.action.login').click()
   await page.waitForURL('**/customer/account/**', { timeout: 30_000 })
 }
 
@@ -138,70 +144,174 @@ test.describe.serial('Buyer Onboarding', () => {
   })
 })
 
-test.describe('Buyer Webhook', () => {
-  test('buyer/onboarded webhook updates buyer state', async ({ request }) => {
-    if (!WEBHOOK_SECRET) {
-      console.log('WEBHOOK_SECRET not set — skipping webhook test')
-      return
-    }
+// external_reference_id of a buyer record is "{customerId}_{websiteId}".
+async function getExternalReferenceId(request: APIRequestContext): Promise<string> {
+  const tokenResponse = await request.post(`${MAGENTO_URL}/rest/V1/integration/customer/token`, {
+    data: { username: TEST_CUSTOMER.email, password: TEST_CUSTOMER.password },
+  })
+  expect(tokenResponse.ok()).toBe(true)
+  const token = await tokenResponse.json()
+  const meResponse = await request.get(`${MAGENTO_URL}/rest/V1/customers/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  expect(meResponse.ok()).toBe(true)
+  const me = await meResponse.json()
+  return `${me.id}_${me.website_id}`
+}
 
-    const externalRefId = 'test_buyer_' + Date.now()
-    const buyerUuid = 'test-buyer-uuid-' + Date.now()
+// Clicks "Apply Now" and returns the answer of the apply endpoint. The hosted page
+// itself is replaced by a stub, so the test stays on the shop.
+async function applyFromAccountPage(page: Page) {
+  let answer: any = null
+  await page.route(/\/mondu\/buyer\/apply/, async (route) => {
+    const response = await route.fetch()
+    answer = await response.json()
+    await route.fulfill({ response })
+  })
+  await page.route(/mondu\.ai/, (route) =>
+    route.request().isNavigationRequest()
+      ? route.fulfill({ status: 200, contentType: 'text/html', body: '<p>hosted onboarding stub</p>' })
+      : route.continue()
+  )
+  await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+  await page.locator('#mondu-gdpr-consent').check()
+  await page.locator('#mondu-apply-button').click()
+  await expect.poll(() => answer, { timeout: 30_000 }).not.toBeNull()
+  if (answer.success) {
+    await page.waitForURL(/mondu\.ai/)
+  }
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  return answer
+}
 
-    const payload = {
-      topic: 'buyer/onboarded',
-      external_reference_id: externalRefId,
-      buyer: {
-        uuid: buyerUuid,
-        state: 'accepted',
-        external_reference_id: externalRefId,
-        company_name: 'Test Onboarding Company',
+// Posts to the apply endpoint the way the page script does, for states without the button.
+async function postApply(page: Page) {
+  return page.evaluate(async (url) => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Requested-With': 'XMLHttpRequest',
       },
-    }
+      body: 'gdpr_consent=1',
+    })
+    return response.json()
+  }, `${MAGENTO_URL}/mondu/buyer/apply`)
+}
 
-    const response = await sendWebhook(request, 'buyer/onboarded', payload, WEBHOOK_SECRET)
-    expect([200, 400]).toContain(response.status())
+async function sendBuyerState(request: APIRequestContext, topic: BuyerStateTopic, ref: string, uuid: string) {
+  const response = await sendWebhook(request, topic, buildBuyerStatePayload(topic, ref, uuid, 'E2E Onboarding GmbH'), WEBHOOK_SECRET)
+  expect(response.status()).toBe(200)
+}
 
-    const body = await response.json()
-    console.log('Webhook response:', body)
+test.describe.serial('Buyer onboarding states and webhooks', () => {
+  test.skip(!WEBHOOK_SECRET, 'WEBHOOK_SECRET is not set')
+
+  const buyerUuid = `e2e-buyer-${Date.now()}`
+  let externalRefId = ''
+
+  test('apply, cancel and apply again', async ({ page, request }) => {
+    await ensureLoggedIn(page)
+    await addBillingAddress(page)
+    externalRefId = await getExternalReferenceId(request)
+
+    const first = await applyFromAccountPage(page)
+    expect(first.success, JSON.stringify(first)).toBe(true)
+    expect(first.hosted_page_url).toBeTruthy()
+
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/cancel`)
+    await expect(page.locator('#mondu-apply-button')).toBeVisible()
+
+    const second = await applyFromAccountPage(page)
+    expect(second.success, JSON.stringify(second)).toBe(true)
+    expect(second.hosted_page_url).toBeTruthy()
   })
 
-  test('buyer/onboarded webhook returns 200 for valid signature', async ({ request }) => {
-    if (!WEBHOOK_SECRET) {
-      console.log('WEBHOOK_SECRET not set — skipping webhook test')
-      return
-    }
+  test('success return shows the review state and blocks a new application', async ({ page }) => {
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/success`)
+    await expect(page.locator('.mondu-buyer-pending')).toBeVisible()
+    await expect(page.locator('#mondu-apply-button')).toHaveCount(0)
 
-    const payload = {
-      topic: 'buyer/onboarded',
-      external_reference_id: 'nonexistent_ref',
-      buyer: {
-        uuid: 'some-uuid',
-        state: 'accepted',
-        external_reference_id: 'nonexistent_ref',
-        company_name: 'Test Co',
-      },
-    }
-
-    const response = await sendWebhook(request, 'buyer/onboarded', payload, WEBHOOK_SECRET)
-    expect(response.status()).toBe(200)
+    const answer = await postApply(page)
+    expect(answer.success).toBe(false)
+    expect(answer.message).toBeTruthy()
   })
 
-  test('buyer/onboarded webhook rejects invalid signature', async ({ request }) => {
-    const payload = {
-      topic: 'buyer/onboarded',
-      external_reference_id: 'test_ref',
-      buyer: {
-        uuid: 'some-uuid',
-        state: 'accepted',
-        external_reference_id: 'test_ref',
-      },
-    }
+  test('buyer/pending keeps the review state', async ({ page, request }) => {
+    await sendBuyerState(request, 'buyer/pending', externalRefId, buyerUuid)
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    await expect(page.locator('.mondu-buyer-pending')).toBeVisible()
+  })
 
-    const response = await sendWebhook(request, 'buyer/onboarded', payload, 'wrong_secret')
+  test('buyer/accepted approves the buyer', async ({ page, request }) => {
+    await sendBuyerState(request, 'buyer/accepted', externalRefId, buyerUuid)
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    await expect(page.locator('.mondu-buyer-approved')).toBeVisible()
+    await expect(page.locator('.mondu-company-name')).toHaveText('E2E Onboarding GmbH')
+
+    const answer = await postApply(page)
+    expect(answer.success).toBe(false)
+    expect(answer.message).toBeTruthy()
+  })
+
+  test('buyer/limit_updated stores the limits sent as strings', async ({ page, request }) => {
+    const response = await sendWebhook(
+      request,
+      'buyer/limit_updated',
+      buildBuyerLimitUpdatedPayload(externalRefId, buyerUuid, {
+        purchasingLimitCents: 1234567,
+        balanceCents: 34567,
+        maxPurchaseValueCents: 1200000,
+      }),
+      WEBHOOK_SECRET
+    )
     expect(response.status()).toBe(200)
-    const body = await response.json()
-    expect(body.error).toBe(0)
+
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    const limits = page.locator('.mondu-limit-grid .value')
+    await expect(limits.nth(0)).toContainText(/12[.,]345[.,]67/)
+    await expect(limits.nth(1)).toContainText(/(^|\D)345[.,]67/)
+    await expect(limits.nth(2)).toContainText(/12[.,]000[.,]00/)
+  })
+
+  test('buyer/declined found by uuid allows a new application', async ({ page, request }) => {
+    // An unknown external_reference_id makes the module fall back to the buyer uuid.
+    await sendBuyerState(request, 'buyer/declined', 'unknown_ref_' + Date.now(), buyerUuid)
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    await expect(page.locator('#mondu-apply-button')).toBeVisible()
+    await expect(page.locator('.mondu-buyer-account .message.warning')).toBeVisible()
+
+    const again = await applyFromAccountPage(page)
+    expect(again.success, JSON.stringify(again)).toBe(true)
+  })
+})
+
+test.describe('Buyer webhook edge cases', () => {
+  test.skip(!WEBHOOK_SECRET, 'WEBHOOK_SECRET is not set')
+
+  test('unknown buyer is answered with 200', async ({ request }) => {
+    const payload = buildBuyerStatePayload('buyer/accepted', 'nonexistent_ref', 'nonexistent-uuid')
+    const response = await sendWebhook(request, 'buyer/accepted', payload, WEBHOOK_SECRET)
+    expect(response.status()).toBe(200)
+    expect((await response.json()).error).toBe(0)
+  })
+
+  test('buyer webhook without references is rejected with 400', async ({ request }) => {
+    const payload = { topic: 'buyer/accepted', buyer: { state: 'accepted' } }
+    const response = await sendWebhook(request, 'buyer/accepted', payload, WEBHOOK_SECRET)
+    expect(response.status()).toBe(400)
+  })
+
+  test('buyer webhook with a wrong signature is ignored', async ({ request }) => {
+    const payload = buildBuyerStatePayload('buyer/accepted', 'test_ref', 'some-uuid')
+    const response = await sendWebhook(request, 'buyer/accepted', payload, 'wrong_secret')
+    expect(response.status()).toBe(200)
+    expect((await response.json()).error).toBe(0)
   })
 })
 

@@ -82,29 +82,45 @@ export function buildOrderDeclinedPayload(
   }
 }
 
-export function buildBuyerOnboardedPayload(
+// Buyer webhooks carry their data nested in "buyer", as Mondu documents them.
+
+export type BuyerStateTopic = 'buyer/accepted' | 'buyer/pending' | 'buyer/declined'
+
+export function buildBuyerStatePayload(
+  topic: BuyerStateTopic,
   externalRefId: string,
   buyerUuid: string,
-  state: 'accepted' | 'pending' | 'declined' = 'accepted',
   companyName: string = 'Test Company GmbH'
 ) {
   return {
-    topic: 'buyer/onboarded',
-    external_reference_id: externalRefId,
+    topic,
     buyer: {
       uuid: buyerUuid,
-      state,
+      state: topic.split('/')[1],
       external_reference_id: externalRefId,
       company_name: companyName,
+      first_name: 'Test',
+      last_name: 'Buyer',
+      legal_form: 'gmbh',
     },
   }
 }
 
-export function buildOrderAuthorizedPayload(orderUuid: string, externalRefId: string) {
+// Mondu sends the amounts of buyer/limit_updated as strings.
+export function buildBuyerLimitUpdatedPayload(
+  externalRefId: string,
+  buyerUuid: string,
+  limits: { purchasingLimitCents: number; balanceCents: number; maxPurchaseValueCents: number }
+) {
   return {
-    topic: 'order/authorized',
-    order_uuid: orderUuid,
-    external_reference_id: externalRefId,
-    order_state: 'authorized',
+    topic: 'buyer/limit_updated',
+    buyer: {
+      uuid: buyerUuid,
+      external_reference_id: externalRefId,
+      purchasing_limit_cents: String(limits.purchasingLimitCents),
+      balance_cents: String(limits.balanceCents),
+      max_purchase_value_cents: String(limits.maxPurchaseValueCents),
+      max_collections_state: 'none',
+    },
   }
 }
