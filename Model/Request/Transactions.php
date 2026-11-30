@@ -84,6 +84,7 @@ class Transactions extends CommonRequest implements RequestInterface
                 PaymentMethod::INSTALLMENT,
                 PaymentMethod::INSTALLMENT_BY_INVOICE,
                 PaymentMethod::PAY_NOW,
+                PaymentMethod::BILLING_STATEMENT,
             ];
 
             if (in_array($params['payment_method'], $monduMethods, true)) {
@@ -96,6 +97,17 @@ class Transactions extends CommonRequest implements RequestInterface
                 // reject a term we correctly offered for invoice if it validated it
                 // against something else.
                 $requestParams['payment_method'] = $params['payment_method'];
+            }
+
+            // Pay on account works only on the Mondu account of an approved buyer.
+            $isPayOnAccount = ($requestParams['payment_method'] ?? null) === PaymentMethod::BILLING_STATEMENT;
+            if ($isPayOnAccount && empty($requestParams['buyer']['uuid'])) {
+                $this->monduFileLogger->error('Pay on account without an approved Mondu buyer');
+                return [
+                    'error' => 1,
+                    'body' => null,
+                    'message' => __('Pay on account needs an approved Mondu account.'),
+                ];
             }
 
             $requestParams = json_encode($requestParams);

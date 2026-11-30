@@ -59,6 +59,15 @@
                 <description></description>
                 <title>Instant Pay</title>
             </mondupaynow>
+            <mondubillingstatement>
+                <sort_order>6</sort_order>
+                <active>0</active>
+                <debug>1</debug>
+                <model>Mondu\Mondu\Model\Payment\MonduBillingStatement</model>
+                <order_status>pending</order_status>
+                <description></description>
+                <title>Pay on account</title>
+            </mondubillingstatement>
         </payment>
     </default>
 </config>

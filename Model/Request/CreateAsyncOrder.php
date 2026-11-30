@@ -42,6 +42,7 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
         'monduinstallment'           => 'installment',
         'monduinstallmentbyinvoice'  => 'installment_by_invoice',
         'mondupaynow'               => 'pay_now',
+        'mondubillingstatement'     => 'billing_statement',
     ];
 
     /**

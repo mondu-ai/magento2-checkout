@@ -21,6 +21,7 @@ label[for="monduinstallment"],
 label[for="monduinstallmentbyinvoice"] {
                                                       background-image: url("../images/en/installments_white_rectangle.png"); }
 label[for="mondupaynow"]                            { background-image: url("../images/en/instant_pay_white_rectangle.png"); }
+label[for="mondubillingstatement"]                  { background-image: url("../images/en/pay_on_account_white_rectangle.png"); }
 
 /********************************************
  * 3. German overrides
@@ -31,6 +32,7 @@ html[lang="de"] label[for="monduinstallment"],
 html[lang="de"] label[for="monduinstallmentbyinvoice"] {
                                                       background-image: url("../images/de/installments_white_rectangle.png"); }
 html[lang="de"] label[for="mondupaynow"]            { background-image: url("../images/de/instant_pay_white_rectangle.png"); }
+html[lang="de"] label[for="mondubillingstatement"]  { background-image: url("../images/de/pay_on_account_white_rectangle.png"); }
 
 /********************************************
  * 4. Dutch overrides
@@ -41,6 +43,7 @@ html[lang="nl"] label[for="monduinstallment"],
 html[lang="nl"] label[for="monduinstallmentbyinvoice"] {
                                                       background-image: url("../images/nl/installments_white_rectangle.png"); }
 html[lang="nl"] label[for="mondupaynow"]            { background-image: url("../images/nl/instant_pay_white_rectangle.png"); }
+html[lang="nl"] label[for="mondubillingstatement"]  { background-image: url("../images/nl/pay_on_account_white_rectangle.png"); }
 
 /********************************************
  * 5. Net term selector

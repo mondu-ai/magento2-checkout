@@ -25,6 +25,10 @@ define([
             type: 'mondupaynow',
             component: 'Mondu_Mondu/js/view/payment/method-renderer/mondu'
         },
+        {
+            type: 'mondubillingstatement',
+            component: 'Mondu_Mondu/js/view/payment/method-renderer/mondu'
+        },
     );
 
     return Component.extend({});

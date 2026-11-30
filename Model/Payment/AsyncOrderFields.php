@@ -87,6 +87,8 @@ class AsyncOrderFields
             self::FIELD_NUMBER_OF_INSTALLMENTS,
         ],
         'mondupaynow' => [],
+        // Storefront only: admin orders leave Pay on account out.
+        'mondubillingstatement' => [],
     ];
 
     /**

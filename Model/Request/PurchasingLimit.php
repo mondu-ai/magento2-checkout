@@ -39,6 +39,10 @@ class PurchasingLimit extends CommonRequest implements RequestInterface
             throw new LocalizedException(__('Buyer UUID is required'));
         }
 
+        if (!empty($params['timeout'])) {
+            $this->curl->setTimeout((int) $params['timeout']);
+        }
+
         $resultJson = $this->sendRequestWithParams(
             'get',
             $this->urlBuilder->getBuyerPurchasingLimitUrl($buyerUuid)

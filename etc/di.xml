@@ -63,6 +63,16 @@
             <argument name="customerSession" xsi:type="object">Magento\Customer\Model\Session\Proxy</argument>
         </arguments>
     </type>
+    <type name="Mondu\Mondu\Model\PaymentMethodList">
+        <arguments>
+            <argument name="customerSession" xsi:type="object">Magento\Customer\Model\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Mondu\Mondu\Helpers\PayOnAccount">
+        <arguments>
+            <argument name="logger" xsi:type="object">Mondu\Mondu\Helpers\Logger\Logger</argument>
+        </arguments>
+    </type>
     <type name="Mondu\Mondu\Helpers\BuyerStatus">
         <arguments>
             <argument name="logger" xsi:type="object">Mondu\Mondu\Helpers\Logger\Logger</argument>
