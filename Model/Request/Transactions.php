@@ -40,6 +40,7 @@ class Transactions extends CommonRequest implements RequestInterface
     /**
      * @param Curl $curl
      * @param BuyerParamsInterface $buyerParams
+     * @param BuyerStatus $buyerStatus
      * @param CartTotalRepository $cartTotalRepository
      * @param CheckoutSession $checkoutSession
      * @param UrlBuilder $monduUrlBuilder

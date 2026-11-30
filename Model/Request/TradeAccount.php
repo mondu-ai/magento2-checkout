@@ -25,6 +25,8 @@ class TradeAccount extends CommonRequest implements RequestInterface
     }
 
     /**
+     * Starts a Digital Trade Account application on the Mondu hosted page.
+     *
      * @param array|null $params
      * @throws LocalizedException
      * @return array

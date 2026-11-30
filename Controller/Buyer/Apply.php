@@ -55,6 +55,8 @@ class Apply implements ActionInterface
     }
 
     /**
+     * Executes the action.
+     *
      * @return ResultInterface
      */
     public function execute(): ResultInterface
@@ -123,7 +125,8 @@ class Apply implements ActionInterface
             if ($billingAddress) {
                 $street = $billingAddress->getStreet();
                 $payload['company_details'] = [
-                    'name' => $billingAddress->getCompany() ?: ($customer->getFirstname() . ' ' . $customer->getLastname()),
+                    'name' => $billingAddress->getCompany()
+                        ?: ($customer->getFirstname() . ' ' . $customer->getLastname()),
                     'registration_address' => [
                         'country_code' => $billingAddress->getCountryId(),
                         'address_line1' => $street[0] ?? '',

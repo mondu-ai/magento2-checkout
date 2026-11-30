@@ -27,6 +27,8 @@ class MonduLink extends Current
     }
 
     /**
+     * Renders the link only when buyer onboarding is enabled.
+     *
      * @return string
      */
     protected function _toHtml(): string

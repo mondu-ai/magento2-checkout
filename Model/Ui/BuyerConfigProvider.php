@@ -26,6 +26,8 @@ class BuyerConfigProvider implements ConfigProviderInterface
     }
 
     /**
+     * Returns the config.
+     *
      * @return array
      */
     public function getConfig(): array
@@ -47,7 +49,8 @@ class BuyerConfigProvider implements ConfigProviderInterface
                         ];
                     }
                 } catch (\Exception $e) {
-                    // Silently fail — buyer data is optional at checkout
+                    // Buyer data is optional at checkout.
+                    $buyerData = null;
                 }
             }
         }

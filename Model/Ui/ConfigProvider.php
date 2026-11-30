@@ -224,6 +224,8 @@ class ConfigProvider implements ConfigProviderInterface
     }
 
     /**
+     * Checks whether buyer onboarding is enabled.
+     *
      * @return bool
      */
     public function isBuyerOnboardingEnabled(): bool
@@ -236,6 +238,8 @@ class ConfigProvider implements ConfigProviderInterface
     }
 
     /**
+     * Returns the buyer onboarding type.
+     *
      * @return string
      */
     public function getBuyerOnboardingType(): string

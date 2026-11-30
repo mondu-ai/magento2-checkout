@@ -16,6 +16,8 @@ class Collection extends AbstractCollection
     protected $_idFieldName = 'entity_id';
 
     /**
+     * Initializes the collection model and resource model.
+     *
      * @return void
      */
     protected function _construct(): void

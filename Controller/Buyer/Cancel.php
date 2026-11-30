@@ -22,6 +22,8 @@ class Cancel implements ActionInterface
     }
 
     /**
+     * Executes the action.
+     *
      * @return ResultInterface
      */
     public function execute(): ResultInterface

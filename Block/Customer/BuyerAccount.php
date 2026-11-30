@@ -39,6 +39,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Returns the buyer data.
+     *
      * @return array|null
      */
     public function getBuyerData(): ?array
@@ -49,6 +51,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Returns the buyer state.
+     *
      * @return string
      */
     public function getBuyerState(): string
@@ -58,6 +62,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Returns the onboarding type.
+     *
      * @return string
      */
     public function getOnboardingType(): string
@@ -66,6 +72,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Returns the apply URL.
+     *
      * @return string
      */
     public function getApplyUrl(): string
@@ -74,6 +82,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Formats the cents.
+     *
      * @param int|null $cents
      * @return string
      */
@@ -86,6 +96,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Returns the eligible terms.
+     *
      * @return array
      */
     public function getEligibleTerms(): array
@@ -103,6 +115,8 @@ class BuyerAccount extends Template
     }
 
     /**
+     * Returns the URL of the Mondu GDPR notice.
+     *
      * @return string
      */
     public function getGdprUrl(): string

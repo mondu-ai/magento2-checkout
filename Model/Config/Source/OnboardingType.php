@@ -9,6 +9,8 @@ use Magento\Framework\Data\OptionSourceInterface;
 class OnboardingType implements OptionSourceInterface
 {
     /**
+     * Returns the options as option array.
+     *
      * @return array
      */
     public function toOptionArray(): array

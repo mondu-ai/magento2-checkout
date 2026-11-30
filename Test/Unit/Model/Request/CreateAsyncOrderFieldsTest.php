@@ -27,7 +27,14 @@ use ReflectionClass;
  */
 class CreateAsyncOrderFieldsTest extends TestCase
 {
+    /**
+     * @var CreateAsyncOrder
+     */
     private CreateAsyncOrder $subject;
+
+    /**
+     * @var ReflectionClass
+     */
     private ReflectionClass $refl;
 
     protected function setUp(): void

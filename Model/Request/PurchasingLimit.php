@@ -25,6 +25,8 @@ class PurchasingLimit extends CommonRequest implements RequestInterface
     }
 
     /**
+     * Fetches the purchasing limit of a Mondu buyer.
+     *
      * @param array|null $params
      * @throws LocalizedException
      * @return array

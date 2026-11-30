@@ -25,6 +25,8 @@ class HostedOnboarding extends CommonRequest implements RequestInterface
     }
 
     /**
+     * Starts buyer onboarding on the Mondu hosted page.
+     *
      * @param array|null $params
      * @throws LocalizedException
      * @return array

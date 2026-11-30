@@ -10,6 +10,8 @@ use Mondu\Mondu\Model\ResourceModel\Buyer as BuyerResource;
 class Buyer extends AbstractModel
 {
     /**
+     * Initializes the model and its resource model.
+     *
      * @return void
      */
     public function _construct(): void

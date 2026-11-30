@@ -42,6 +42,8 @@ class BuyerStatus
     }
 
     /**
+     * Returns the buyer for customer.
+     *
      * @param int $customerId
      * @param int $websiteId
      * @return array|null
@@ -62,6 +64,8 @@ class BuyerStatus
     }
 
     /**
+     * Saves the buyer record.
+     *
      * @param int $customerId
      * @param int $websiteId
      * @param string $externalRefId
@@ -249,12 +253,14 @@ class BuyerStatus
             return;
         }
 
-        $data = [
-            'purchasing_limit_cents' => $this->toCents($purchasingLimit['purchasing_limit_cents'] ?? null),
-            'balance_cents' => $this->toCents($purchasingLimit['balance_cents'] ?? null),
-            'max_purchase_value_cents' => $this->toCents($purchasingLimit['max_purchase_value_cents'] ?? null),
-            'purchasing_limit_updated_at' => date('Y-m-d H:i:s'),
-        ];
+        // A missing or invalid amount keeps the stored one.
+        $data = ['purchasing_limit_updated_at' => date('Y-m-d H:i:s')];
+        foreach (['purchasing_limit_cents', 'balance_cents', 'max_purchase_value_cents'] as $field) {
+            $cents = $this->toCents($purchasingLimit[$field] ?? null);
+            if ($cents !== null) {
+                $data[$field] = $cents;
+            }
+        }
         if (isset($purchasingLimit['eligible_terms'])) {
             $data['eligible_terms'] = $this->serializer->serialize($purchasingLimit['eligible_terms']);
         }
@@ -357,6 +363,8 @@ class BuyerStatus
     }
 
     /**
+     * Returns the accepted buyer UUID for customer.
+     *
      * @param int $customerId
      * @param int $websiteId
      * @return string|null

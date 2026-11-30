@@ -158,6 +158,8 @@ class UrlBuilder
     }
 
     /**
+     * Returns the buyer hosted onboarding URL.
+     *
      * @return string
      */
     public function getBuyerHostedOnboardingUrl(): string
@@ -166,6 +168,8 @@ class UrlBuilder
     }
 
     /**
+     * Returns the trade account URL.
+     *
      * @return string
      */
     public function getTradeAccountUrl(): string
@@ -174,6 +178,8 @@ class UrlBuilder
     }
 
     /**
+     * Returns the buyer purchasing limit URL.
+     *
      * @param string $buyerUuid
      * @return string
      */
