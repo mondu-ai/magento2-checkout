@@ -68,6 +68,10 @@
             <argument name="customerSession" xsi:type="object">Magento\Customer\Model\Session\Proxy</argument>
         </arguments>
     </type>
+    <type name="Mondu\Mondu\Model\Payment\MonduBillingStatement">
+        <plugin name="mondu_pay_on_account_availability"
+                type="Mondu\Mondu\Plugin\Magento\Payment\Method\PayOnAccountAvailability"/>
+    </type>
     <type name="Mondu\Mondu\Helpers\PayOnAccount">
         <arguments>
             <argument name="logger" xsi:type="object">Mondu\Mondu\Helpers\Logger\Logger</argument>

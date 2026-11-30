@@ -16,6 +16,7 @@ use Magento\Quote\Api\Data\CartInterface;
 use Magento\Quote\Model\Cart\CartTotalRepository;
 use Mondu\Mondu\Helpers\BuyerParams\BuyerParamsInterface;
 use Mondu\Mondu\Helpers\BuyerStatus;
+use Mondu\Mondu\Helpers\PayOnAccount;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\PaymentMethod;
@@ -50,6 +51,7 @@ class Transactions extends CommonRequest implements RequestInterface
      * @param UrlInterface $urlBuilder
      * @param PendingCheckout $pendingCheckout
      * @param NetTermConfigProvider $netTermConfigProvider
+     * @param PayOnAccount $payOnAccount
      */
     public function __construct(
         Curl $curl,
@@ -64,6 +66,7 @@ class Transactions extends CommonRequest implements RequestInterface
         private readonly UrlInterface $urlBuilder,
         private readonly PendingCheckout $pendingCheckout,
         private readonly NetTermConfigProvider $netTermConfigProvider,
+        private readonly PayOnAccount $payOnAccount,
     ) {
         $this->curl = $curl;
     }
@@ -99,9 +102,10 @@ class Transactions extends CommonRequest implements RequestInterface
                 $requestParams['payment_method'] = $params['payment_method'];
             }
 
-            // Pay on account works only on the Mondu account of an approved buyer.
+            // Pay on account works only on the Mondu account of a buyer approved for it. The method
+            // comes from the request, so it is checked here and not only in the checkout list.
             $isPayOnAccount = ($requestParams['payment_method'] ?? null) === PaymentMethod::BILLING_STATEMENT;
-            if ($isPayOnAccount && empty($requestParams['buyer']['uuid'])) {
+            if ($isPayOnAccount && (empty($requestParams['buyer']['uuid']) || !$this->isPayOnAccountAllowed())) {
                 $this->monduFileLogger->error('Pay on account without an approved Mondu buyer');
                 return [
                     'error' => 1,
@@ -376,5 +380,22 @@ class Transactions extends CommonRequest implements RequestInterface
         }
 
         return $params;
+    }
+
+    /**
+     * Whether the customer of the current quote may pay on account.
+     *
+     * @return bool
+     */
+    private function isPayOnAccountAllowed(): bool
+    {
+        $quote = $this->checkoutSession->getQuote();
+        $store = $quote->getStore();
+
+        return $this->payOnAccount->isAllowed(
+            (int) $quote->getCustomerId(),
+            (int) $store->getWebsiteId(),
+            (int) $store->getId()
+        );
     }
 }
