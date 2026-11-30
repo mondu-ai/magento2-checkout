@@ -12,8 +12,9 @@ use Throwable;
 /**
  * Makes Pay on account unavailable to every customer who may not pay on account.
  *
- * The checkout list hides the method already. This check also covers orders placed through the
- * REST API, because Magento checks the availability of the method before it places the order.
+ * The decision uses the customer of the quote, not the storefront session, so the storefront
+ * checkout, the REST API and headless storefronts list the method for the same customers. Magento
+ * checks the availability again before it places the order.
  */
 class PayOnAccountAvailability
 {
