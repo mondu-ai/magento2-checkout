@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Mondu\Mondu\Model;
 
-use Exception;
+use Throwable;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Model\Method\Factory;
@@ -98,7 +98,7 @@ class PaymentMethodList
                 (int) $store->getWebsiteId(),
                 (int) $store->getId()
             );
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             return false;
         }
     }

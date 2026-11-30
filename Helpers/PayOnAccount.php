@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Mondu\Mondu\Helpers;
 
-use Exception;
+use Throwable;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Model\Request\Factory as RequestFactory;
 
@@ -83,7 +83,7 @@ class PayOnAccount
                 $this->refresh((string) $buyer['buyer_uuid'], $storeId, $websiteId);
                 $buyer = $this->buyerStatus->getBuyerForCustomer($customerId, $websiteId) ?? $buyer;
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->logger->warning('Could not check Pay on account for the customer', [
                 'customer_id' => $customerId,
                 'error' => $e->getMessage(),
@@ -118,7 +118,7 @@ class PayOnAccount
             if ($result) {
                 $this->buyerStatus->updatePurchasingLimit($buyerUuid, $result);
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->logger->warning('Could not refresh the eligible terms, keeping the stored ones', [
                 'buyer_uuid' => $buyerUuid,
                 'error' => $e->getMessage(),
