@@ -4,8 +4,8 @@ import { loginToAdmin, waitForReload } from '../helpers/admin'
 /**
  * Pay on account (billing_statement) from the Magento admin.
  *
- * Needs a customer whose Mondu buyer is accepted and has billing_statement in its eligible
- * terms, given by PAY_ON_ACCOUNT_CUSTOMER_EMAIL.
+ * Needs a customer whose Mondu buyer is accepted and was onboarded through the Digital Trade
+ * Account, given by PAY_ON_ACCOUNT_CUSTOMER_EMAIL.
  */
 const CUSTOMER_EMAIL = process.env.PAY_ON_ACCOUNT_CUSTOMER_EMAIL || ''
 const PRODUCT_SKU = '24-MB04'
