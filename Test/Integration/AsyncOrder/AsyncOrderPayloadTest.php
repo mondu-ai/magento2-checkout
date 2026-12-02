@@ -11,6 +11,7 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Address;
 use Magento\Sales\Model\Order\Item;
 use Magento\Sales\Model\Order\Payment;
+use Mondu\Mondu\Helpers\BuyerStatus;
 use Mondu\Mondu\Model\Payment\AsyncOrderFields as F;
 use Mondu\Mondu\Model\Request\CreateAsyncOrder;
 use PHPUnit\Framework\TestCase;
@@ -257,6 +258,51 @@ class AsyncOrderPayloadTest extends TestCase
     /**
      * @param array<string,mixed> $additionalInformation
      */
+    public function testPayOnAccountOrderOfAnApprovedBuyerCarriesTheBuyerUuid(): void
+    {
+        $buyerStatus = $this->createMock(BuyerStatus::class);
+        $buyerStatus->expects($this->once())
+            ->method('getAcceptedBuyerUuidForCustomer')
+            ->with(42, 1)
+            ->willReturn('47fd6489-965b-409e-a7cd-c572c1b11104');
+
+        $order = $this->createOrder([], null, 'mondubillingstatement');
+        $order->setCustomerId(42)->setStoreId(1);
+
+        $request = $this->om->create(CreateAsyncOrder::class, ['buyerStatus' => $buyerStatus]);
+        $payload = $this->buildPayload->invoke($request, $order);
+
+        $this->assertSame('billing_statement', $payload['payment_method']);
+        $this->assertSame('47fd6489-965b-409e-a7cd-c572c1b11104', $payload['buyer']['uuid']);
+    }
+
+    public function testCustomerWithoutAnApprovedBuyerSendsNoBuyerUuid(): void
+    {
+        $buyerStatus = $this->createMock(BuyerStatus::class);
+        $buyerStatus->method('getAcceptedBuyerUuidForCustomer')->willReturn(null);
+
+        $order = $this->createOrder([F::FIELD_REGISTRATION_ID => '86653938'], null, 'mondu');
+        $order->setCustomerId(42)->setStoreId(1);
+
+        $request = $this->om->create(CreateAsyncOrder::class, ['buyerStatus' => $buyerStatus]);
+        $payload = $this->buildPayload->invoke($request, $order);
+
+        $this->assertArrayNotHasKey('uuid', $payload['buyer']);
+    }
+
+    public function testGuestOrderDoesNotLookUpABuyer(): void
+    {
+        $buyerStatus = $this->createMock(BuyerStatus::class);
+        $buyerStatus->expects($this->never())->method('getAcceptedBuyerUuidForCustomer');
+
+        $order = $this->createOrder([F::FIELD_REGISTRATION_ID => '86653938'], null, 'mondu');
+
+        $request = $this->om->create(CreateAsyncOrder::class, ['buyerStatus' => $buyerStatus]);
+        $payload = $this->buildPayload->invoke($request, $order);
+
+        $this->assertArrayNotHasKey('uuid', $payload['buyer']);
+    }
+
     private function buildPayloadFor(
         array $additionalInformation,
         ?string $addressRegistrationId = null,

@@ -12,6 +12,8 @@ use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\Request\UrlBuilder;
 use Mondu\Mondu\Model\Payment\AsyncOrderFields;
+use Magento\Store\Model\StoreManagerInterface;
+use Mondu\Mondu\Helpers\BuyerStatus;
 use Mondu\Mondu\Model\Request\CreateAsyncOrder;
 use Mondu\Mondu\Model\Ui\ConfigProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,6 +48,8 @@ class CreateAsyncOrderFieldsTest extends TestCase
             $this->createMock(OrderHelper::class),
             $this->createMock(Resolver::class),
             $this->createMock(UrlBuilder::class),
+            $this->createMock(BuyerStatus::class),
+            $this->createMock(StoreManagerInterface::class),
         );
         $this->refl = new ReflectionClass(CreateAsyncOrder::class);
     }
