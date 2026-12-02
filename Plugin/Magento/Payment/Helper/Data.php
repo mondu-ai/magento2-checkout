@@ -54,8 +54,9 @@ class Data
                 if (!$this->backendOrders->isActive($this->getAdminStoreId())) {
                     return $this->withoutMonduMethods($result);
                 }
-                // Pay now and Pay on account are left out of admin orders.
-                unset($result['mondupaynow'], $result['mondubillingstatement']);
+                // Pay now is left out of admin orders. Pay on account stays: its own
+                // availability check limits it to approved buyers.
+                unset($result['mondupaynow']);
                 return $result;
             }
         } catch (\Exception $e) { // phpcs:ignore Magento2.CodeAnalysis.EmptyBlock
