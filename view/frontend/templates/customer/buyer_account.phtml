@@ -13,7 +13,7 @@ $gdprUrl = $block->getGdprUrl();
 ?>
 
 <div class="mondu-buyer-account">
-    <?php if (in_array($buyerState, ['none', 'initiated', 'declined'], true)): ?>
+    <?php if (in_array($buyerState, ['none', 'initiated'], true)): ?>
         <div class="mondu-buyer-apply">
             <div class="mondu-buyer-logo">
                 <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"
@@ -28,13 +28,6 @@ $gdprUrl = $block->getGdprUrl();
                 <p><?= $escaper->escapeHtml(__(
                     'Apply for a Mondu account to use flexible B2B payment methods at checkout.'
                 )) ?></p>
-            <?php endif; ?>
-
-            <?php if ($buyerState === 'declined'): ?>
-                <div class="message warning">
-                    <?php $declinedNotice = __('Your previous application was declined. You can re-apply below.'); ?>
-                    <span><?= $escaper->escapeHtml($declinedNotice) ?></span>
-                </div>
             <?php endif; ?>
 
             <div class="mondu-gdpr-notice">
@@ -61,6 +54,18 @@ $gdprUrl = $block->getGdprUrl();
                     data-apply-url="<?= $escaper->escapeUrl($applyUrl) ?>">
                 <span><?= $escaper->escapeHtml(__('Apply Now')) ?></span>
             </button>
+        </div>
+
+    <?php elseif ($buyerState === 'declined'): ?>
+        <div class="mondu-buyer-declined">
+            <div class="mondu-buyer-logo">
+                <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"
+                     alt="Mondu" width="120"/>
+            </div>
+            <h2><?= $escaper->escapeHtml(__('Mondu Trade Account')) ?></h2>
+            <div class="message warning">
+                <span><?= $escaper->escapeHtml(__('Your application was declined.')) ?></span>
+            </div>
         </div>
 
     <?php elseif ($buyerState === 'pending'): ?>
