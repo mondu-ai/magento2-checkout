@@ -60,12 +60,13 @@ All API interactions go through `Model/Request/Factory.php` which creates specif
 All handlers extend `CommonRequest` and implement `RequestInterface`.
 
 ### Payment Methods
-Five payment method classes in `Model/Payment/`:
+Six payment method classes in `Model/Payment/`:
 - `Mondu` (Invoice/Bank Transfer)
 - `MonduSepa` (SEPA Direct Debit)
 - `MonduInstallment` (Installments)
 - `MonduInstallmentByInvoice`
 - `MonduPayNow`
+- `MonduBillingStatement` (Pay on account, only for customers approved through the Digital Trade Account)
 
 All extend `Magento\Payment\Model\Method\AbstractMethod`.
 
@@ -104,7 +105,7 @@ The Magento order is normally placed when the buyer's browser returns to `mondu/
 
 | File | Purpose |
 |------|---------|
-| `etc/config.xml` | Default payment settings for all 5 methods |
+| `etc/config.xml` | Default payment settings for all 6 methods |
 | `etc/di.xml` | Dependency injection, plugins, logger config |
 | `etc/events.xml` | Core event listeners |
 | `etc/db_schema.xml` | Database tables: `mondu_transactions`, `mondu_transaction_items`, `mondu_pending_checkouts`, `mondu_buyers` |

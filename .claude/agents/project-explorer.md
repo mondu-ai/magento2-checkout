@@ -25,7 +25,7 @@ In Magento 2, behavior is defined across PHP classes and XML configuration. You 
 | **Observer** | Extends `MonduObserver` (→ `ObserverInterface`) | `etc/events.xml` or `etc/adminhtml/events.xml` | 6 observers: CreateOrder, AfterPlaceOrder, CancelOrder (frontend); ShipOrder, UpdateOrder, Config\Save (adminhtml) |
 | **Plugin (Interceptor)** | Class with `before`/`after`/`around` methods | `<plugin>` in `etc/di.xml` | 3 plugins: CsrfValidator, PaymentHelper, EmailTemplate |
 | **Controller** | Implements `ActionInterface` or extends `Backend\App\Action` | `etc/frontend/routes.xml` or `etc/adminhtml/routes.xml` | Payment/Checkout (Success, Cancel, Decline, Token), Webhooks/Index, Adminhtml/Log/*, Adminhtml/Bulk/* |
-| **Payment Method** | Extends `AbstractMethod` with `CODE` constant | `<model>` in `etc/config.xml` | 5 methods: Mondu, MonduSepa, MonduInstallment, MonduInstallmentByInvoice, MonduPayNow |
+| **Payment Method** | Extends `AbstractMethod` with `CODE` constant | `<model>` in `etc/config.xml` | 6 methods: Mondu, MonduSepa, MonduInstallment, MonduInstallmentByInvoice, MonduPayNow, MonduBillingStatement |
 | **Cron Job** | Class with `execute()` method | `etc/crontab.xml` | Single job, every 30 min, bulk shipments |
 | **UI Component** | DataProvider + Component classes | `view/adminhtml/ui_component/*.xml` | Transaction log grid, adjustment form, order grid extensions |
 | **Checkout Component** | RequireJS + Knockout.js | `view/frontend/layout/checkout_index_index.xml` | Payment method renderer (`Mondu_Mondu/js/view/payment/mondu`) |
@@ -48,7 +48,7 @@ Magento has 3 config scopes: Default → Website → Store View. In `system.xml`
 
 This module's config groups:
 - `monduapi` — API key (encrypted, website scope), sandbox mode, send_lines, require_invoice
-- `mondugeneral` — Enable/disable + title/description for each of 5 methods, country restrictions, sort orders, debug logging (all store-scoped)
+- `mondugeneral` — Enable/disable + title/description for each of 6 methods, country restrictions, sort orders, debug logging (all store-scoped)
 - `monducron` — Cron enable, order status filter, require invoice (website scope, no store)
 
 Config is read via `Model/Ui/ConfigProvider` which extends `Magento\Checkout\Model\ConfigProviderInterface`. Store scoping is set by `Helpers/ContextHelper::setConfigContextForOrder()`.

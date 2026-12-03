@@ -87,6 +87,8 @@ class AsyncOrderFields
             self::FIELD_NUMBER_OF_INSTALLMENTS,
         ],
         'mondupaynow' => [],
+        // Pay on account asks for nothing: the order goes to the customer's approved Mondu buyer.
+        'mondubillingstatement' => [],
     ];
 
     /**

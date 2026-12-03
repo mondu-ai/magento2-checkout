@@ -154,6 +154,23 @@
                         <label>Pay Now Description</label>
                         <config_path>payment/mondupaynow/description</config_path>
                     </field>
+                    <field id="activebillingstatement" translate="label comment" type="select" sortOrder="15"
+                            showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>Enable Pay on account</label>
+                        <comment>Offered only to customers with an approved Mondu account that may pay on account.</comment>
+                        <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                        <config_path>payment/mondubillingstatement/active</config_path>
+                    </field>
+                    <field id="billingstatement_title" translate="label" type="text" sortOrder="15" showInDefault="1"
+                            showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>Pay on account Title</label>
+                        <config_path>payment/mondubillingstatement/title</config_path>
+                    </field>
+                    <field id="billingstatement_description" translate="label" type="textarea" sortOrder="15"
+                            showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>Pay on account Description</label>
+                        <config_path>payment/mondubillingstatement/description</config_path>
+                    </field>
                     <field id="allowspecific" translate="label" type="allowspecific" sortOrder="16" showInDefault="9"
                            showInWebsite="1" showInStore="1" canRestore="1">
                         <label>Payment From Applicable Countries</label>
@@ -195,6 +212,11 @@
                         <label>Pay Now Sort Order</label>
                         <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                         <config_path>payment/mondupaynow/sort_order</config_path>
+                    </field>
+                    <field id="mondubillingstatementsortorder" translate="label" type="text" sortOrder="22"
+                            showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                        <label>Pay on account Sort Order</label>
+                        <config_path>payment/mondubillingstatement/sort_order</config_path>
                     </field>
                     <field id="debug" translate="label" type="select" sortOrder="23" showInDefault="1"
                            showInWebsite="1" showInStore="1" canRestore="1">

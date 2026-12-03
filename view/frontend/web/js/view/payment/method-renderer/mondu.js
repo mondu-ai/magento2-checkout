@@ -203,6 +203,9 @@ define([
                 case 'mondupaynow':
                     payment_method = 'pay_now';
                     break;
+                case 'mondubillingstatement':
+                    payment_method = 'billing_statement';
+                    break;
                 default:
                     payment_method = 'invoice';
                     break;
