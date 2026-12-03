@@ -29,6 +29,9 @@ class Factory
     public const ORDER_INVOICES = 'GET_ORDER_INVOICES';
     public const ERROR_EVENTS = 'CREATE_PLUGIN_EVENTS';
     public const CONFIRM_ORDER = 'CONFIRM_ORDER';
+    public const HOSTED_ONBOARDING = 'CREATE_HOSTED_ONBOARDING';
+    public const TRADE_ACCOUNT = 'CREATE_TRADE_ACCOUNT';
+    public const PURCHASING_LIMIT = 'GET_PURCHASING_LIMIT';
     public const CREATE_ASYNC_ORDER = 'CREATE_ASYNC_ORDER';
     public const UPDATE_EXTERNAL_INFO = 'UPDATE_EXTERNAL_INFO';
     public const ASYNC_ORDER_SUPPORT = 'CHECK_ASYNC_ORDER_SUPPORT';
@@ -51,6 +54,9 @@ class Factory
         self::ORDER_INVOICES => OrderInvoices::class,
         self::ERROR_EVENTS => ErrorEvents::class,
         self::CONFIRM_ORDER => ConfirmOrder::class,
+        self::HOSTED_ONBOARDING => HostedOnboarding::class,
+        self::TRADE_ACCOUNT => TradeAccount::class,
+        self::PURCHASING_LIMIT => PurchasingLimit::class,
         self::CREATE_ASYNC_ORDER => CreateAsyncOrder::class,
         self::UPDATE_EXTERNAL_INFO => UpdateExternalInfo::class,
         self::ASYNC_ORDER_SUPPORT => AsyncOrderSupport::class,
