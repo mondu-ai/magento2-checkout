@@ -88,9 +88,11 @@ class Apply implements ActionInterface
             if (!$this->buyerStatus->canApply($existing)) {
                 return $result->setData([
                     'success' => false,
-                    'message' => $existing['state'] === BuyerStatus::STATE_ACCEPTED
-                        ? __('You already have an approved Mondu trade account.')
-                        : __('Your application is already being reviewed.'),
+                    'message' => match ($existing['state']) {
+                        BuyerStatus::STATE_ACCEPTED => __('You already have an approved Mondu trade account.'),
+                        BuyerStatus::STATE_DECLINED => __('Your application was declined.'),
+                        default => __('Your application is already being reviewed.'),
+                    },
                 ]);
             }
 
@@ -146,7 +148,7 @@ class Apply implements ActionInterface
 
                 $vatId = $billingAddress->getVatId() ?: $customer->getTaxvat();
                 if ($vatId) {
-                    $payload['company_details']['company_registration_id'] = $vatId;
+                    $payload['company_details']['vat_number'] = $vatId;
                 }
             }
 

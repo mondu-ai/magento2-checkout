@@ -77,7 +77,7 @@ class Index implements ActionInterface
                     );
                     $result = $request->process(['buyer_uuid' => $buyer['buyer_uuid']]);
                     if ($result) {
-                        $this->buyerStatus->updatePurchasingLimit($buyer['buyer_uuid'], $result);
+                        $this->buyerStatus->updatePurchasingLimit($buyer['buyer_uuid'], $result, [$websiteId]);
                     }
                 } catch (Exception $e) {
                     $this->logger->warning('Failed to refresh purchasing limit', [

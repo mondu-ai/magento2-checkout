@@ -119,10 +119,10 @@ class Index implements ActionInterface
                         ->setData(['message' => 'ok', 'error' => 0]);
                 }
 
-                [$storeId, $websiteId] = $signatureResult;
+                [$storeId, $websiteIds] = $signatureResult;
                 [$resBody, $resStatus] = $topic === self::BUYER_LIMIT_TOPIC
-                    ? $this->handleBuyerLimitUpdated($params)
-                    : $this->handleBuyerStateChanged($params, self::BUYER_STATE_TOPICS[$topic], $storeId, $websiteId);
+                    ? $this->handleBuyerLimitUpdated($params, $websiteIds)
+                    : $this->handleBuyerStateChanged($params, self::BUYER_STATE_TOPICS[$topic], $storeId, $websiteIds);
 
                 return $this->resultJson->create()->setHttpResponseCode($resStatus)->setData($resBody);
             }
@@ -764,11 +764,12 @@ class Index implements ActionInterface
     /**
      * Validates the signature of a buyer webhook, which refers to no order.
      *
-     * Every website is tried; the one whose secret signed the request is the buyer's website.
+     * Every website is tried. All websites whose secret signed the request use the Mondu account that sent it,
+     * so only their buyer records are changed.
      *
      * @param string $content
      * @param array $headers
-     * @return array|null [int|null storeId, int websiteId] or null if no match
+     * @return array|null [int|null storeId of the first matching website, int[] websiteIds] or null if no match
      */
     private function validateBuyerWebhookSignature(string $content, array $headers): ?array
     {
@@ -779,12 +780,15 @@ class Index implements ActionInterface
             return null;
         }
 
+        $storeId = null;
+        $websiteIds = [];
         foreach ($this->storeManager->getWebsites() as $website) {
             $websiteId = (int) $website->getId();
 
             try {
                 if ($this->isSignedByWebsite($content, (string) $receivedSignature, $websiteId)) {
-                    return [$this->resolveStoreIdForWebsite(null, $website), $websiteId];
+                    $storeId = $websiteIds === [] ? $this->resolveStoreIdForWebsite(null, $website) : $storeId;
+                    $websiteIds[] = $websiteId;
                 }
             } catch (Exception $e) {
                 $this->monduFileLogger->warning('Error checking signature for website', [
@@ -792,6 +796,10 @@ class Index implements ActionInterface
                     'error' => $e->getMessage()
                 ]);
             }
+        }
+
+        if ($websiteIds !== []) {
+            return [$storeId, $websiteIds];
         }
 
         $this->monduFileLogger->info('No matching signature found in any website, ignoring webhook');
@@ -804,10 +812,10 @@ class Index implements ActionInterface
      * @param array $params
      * @param string $state
      * @param int|null $storeId
-     * @param int|null $websiteId
+     * @param int[] $websiteIds Websites whose secret signed the webhook
      * @return array
      */
-    private function handleBuyerStateChanged(array $params, string $state, ?int $storeId, ?int $websiteId): array
+    private function handleBuyerStateChanged(array $params, string $state, ?int $storeId, array $websiteIds): array
     {
         [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
         $companyName = $params['buyer']['company_name'] ?? null;
@@ -828,7 +836,8 @@ class Index implements ActionInterface
             $externalRefId,
             $buyerUuid,
             $state,
-            $companyName
+            $companyName,
+            $websiteIds
         );
 
         if ($updated && $state === BuyerStatus::STATE_ACCEPTED && $buyerUuid) {
@@ -836,11 +845,11 @@ class Index implements ActionInterface
                 $request = $this->requestFactory->create(
                     RequestFactory::PURCHASING_LIMIT,
                     $storeId,
-                    $websiteId
+                    $websiteIds[0]
                 );
                 $result = $request->process(['buyer_uuid' => $buyerUuid]);
                 if ($result) {
-                    $this->buyerStatusHelper->updatePurchasingLimit($buyerUuid, $result);
+                    $this->buyerStatusHelper->updatePurchasingLimit($buyerUuid, $result, $websiteIds);
                 }
             } catch (Exception $e) {
                 $this->monduFileLogger->warning('Failed to fetch purchasing limit after buyer onboarding', [
@@ -857,9 +866,10 @@ class Index implements ActionInterface
      * Handles buyer/limit_updated.
      *
      * @param array $params
+     * @param int[] $websiteIds Websites whose secret signed the webhook
      * @return array
      */
-    private function handleBuyerLimitUpdated(array $params): array
+    private function handleBuyerLimitUpdated(array $params, array $websiteIds): array
     {
         [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
 
@@ -874,7 +884,12 @@ class Index implements ActionInterface
         }
 
         // getBuyerReferences() found a reference, so "buyer" is an array here.
-        $this->buyerStatusHelper->updateLimitFromWebhook($externalRefId, $buyerUuid, (array) $params['buyer']);
+        $this->buyerStatusHelper->updateLimitFromWebhook(
+            $externalRefId,
+            $buyerUuid,
+            (array) $params['buyer'],
+            $websiteIds
+        );
 
         return [['message' => 'ok', 'error' => 0], 200];
     }

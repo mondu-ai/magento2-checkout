@@ -110,7 +110,8 @@ export function buildBuyerStatePayload(
 export function buildBuyerLimitUpdatedPayload(
   externalRefId: string,
   buyerUuid: string,
-  limits: { purchasingLimitCents: number; balanceCents: number; maxPurchaseValueCents: number }
+  limits: { purchasingLimitCents: number; balanceCents: number; maxPurchaseValueCents: number },
+  eligibleTerms?: Array<{ payment_method: string; net_terms: number[] }>
 ) {
   return {
     topic: 'buyer/limit_updated',
@@ -121,6 +122,7 @@ export function buildBuyerLimitUpdatedPayload(
       balance_cents: String(limits.balanceCents),
       max_purchase_value_cents: String(limits.maxPurchaseValueCents),
       max_collections_state: 'none',
+      ...(eligibleTerms ? { eligible_terms: eligibleTerms } : {}),
     },
   }
 }

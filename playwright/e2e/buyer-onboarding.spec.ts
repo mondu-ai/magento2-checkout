@@ -264,6 +264,14 @@ test.describe.serial('Buyer onboarding states and webhooks', () => {
     expect(answer.message).toBeTruthy()
   })
 
+  test('a late buyer/pending does not undo the approval', async ({ page, request }) => {
+    // Mondu retries a failed delivery later, so buyer/pending can arrive after buyer/accepted.
+    await sendBuyerState(request, 'buyer/pending', externalRefId, buyerUuid)
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    await expect(page.locator('.mondu-buyer-approved')).toBeVisible()
+  })
+
   test('returning to the success URL after the webhook keeps the approval', async ({ page }) => {
     await loginCustomer(page)
     await page.goto(`${MAGENTO_URL}/mondu/buyer/success`)
@@ -291,16 +299,40 @@ test.describe.serial('Buyer onboarding states and webhooks', () => {
     await expect(limits.nth(2)).toContainText(/12[.,]000[.,]00/)
   })
 
-  test('buyer/declined found by uuid allows a new application', async ({ page, request }) => {
+  test('a negative max purchase value is shown as 0 and the eligible terms are stored', async ({ page, request }) => {
+    // Once the balance exceeds a lowered limit, Mondu sends a negative max purchase value.
+    const response = await sendWebhook(
+      request,
+      'buyer/limit_updated',
+      buildBuyerLimitUpdatedPayload(
+        externalRefId,
+        buyerUuid,
+        { purchasingLimitCents: 100000, balanceCents: 105000, maxPurchaseValueCents: -5000 },
+        [{ payment_method: 'invoice', net_terms: [45] }]
+      ),
+      WEBHOOK_SECRET
+    )
+    expect(response.status()).toBe(200)
+
+    await loginCustomer(page)
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    const limits = page.locator('.mondu-limit-grid .value')
+    await expect(limits.nth(0)).toContainText(/1[.,]000[.,]00/)
+    await expect(limits.nth(2)).toContainText(/(^|\D)0[.,]00/)
+    await expect(page.locator('.mondu-eligible-terms')).toContainText('45')
+  })
+
+  test('buyer/declined found by uuid is final', async ({ page, request }) => {
     // An unknown external_reference_id makes the module fall back to the buyer uuid.
     await sendBuyerState(request, 'buyer/declined', 'unknown_ref_' + Date.now(), buyerUuid)
     await loginCustomer(page)
     await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
-    await expect(page.locator('#mondu-apply-button')).toBeVisible()
-    await expect(page.locator('.mondu-buyer-account .message.warning')).toBeVisible()
+    await expect(page.locator('.mondu-buyer-declined .message.warning')).toBeVisible()
+    await expect(page.locator('#mondu-apply-button')).toHaveCount(0)
 
-    const again = await applyFromAccountPage(page)
-    expect(again.success, JSON.stringify(again)).toBe(true)
+    // Mondu refuses a declined buyer, so the shop does not start a new application either.
+    const answer = await postApply(page)
+    expect(answer.success).toBe(false)
   })
 })
 
