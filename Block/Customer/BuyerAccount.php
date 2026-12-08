@@ -10,11 +10,31 @@ use Magento\Framework\Serialize\SerializerInterface;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
 use Magento\Store\Model\StoreManagerInterface;
+use Mondu\Mondu\Controller\Buyer\Index;
 use Mondu\Mondu\Helpers\BuyerStatus;
 use Mondu\Mondu\Model\Ui\ConfigProvider;
+use Mondu\Mondu\Service\BuyerLimitRefresher;
 
+/**
+ * The Mondu account section on the Stored Payment Methods page and the Digital Trade Account banner on the
+ * account dashboard.
+ */
 class BuyerAccount extends Template
 {
+    /**
+     * Buyer of the logged in customer
+     *
+     * @var array|null
+     */
+    private ?array $buyer = null;
+
+    /**
+     * Whether the buyer was loaded
+     *
+     * @var bool
+     */
+    private bool $buyerLoaded = false;
+
     /**
      * @param Context $context
      * @param CustomerSession $customerSession
@@ -23,6 +43,7 @@ class BuyerAccount extends Template
      * @param StoreManagerInterface $storeManager
      * @param PriceCurrencyInterface $priceCurrency
      * @param SerializerInterface $serializer
+     * @param BuyerLimitRefresher $limitRefresher
      * @param array $data
      */
     public function __construct(
@@ -33,25 +54,59 @@ class BuyerAccount extends Template
         private readonly StoreManagerInterface $storeManager,
         private readonly PriceCurrencyInterface $priceCurrency,
         private readonly SerializerInterface $serializer,
+        private readonly BuyerLimitRefresher $limitRefresher,
         array $data = []
     ) {
         parent::__construct($context, $data);
     }
 
     /**
-     * Returns the buyer data.
+     * Renders nothing when buyer onboarding is off or nobody is logged in.
+     *
+     * @return string
+     */
+    protected function _toHtml(): string
+    {
+        if (!$this->customerSession->isLoggedIn() || !$this->configProvider->isBuyerOnboardingEnabled()) {
+            return '';
+        }
+
+        if ($this->getData('banner_only') && !$this->isBannerVisible()) {
+            return '';
+        }
+
+        return parent::_toHtml();
+    }
+
+    /**
+     * Returns the buyer of the logged in customer, with a fresh purchasing limit.
      *
      * @return array|null
      */
     public function getBuyerData(): ?array
     {
+        if ($this->buyerLoaded) {
+            return $this->buyer;
+        }
+
         $customerId = (int) $this->customerSession->getCustomerId();
-        $websiteId = (int) $this->storeManager->getStore()->getWebsiteId();
-        return $this->buyerStatus->getBuyerForCustomer($customerId, $websiteId);
+        $store = $this->storeManager->getStore();
+        $websiteId = (int) $store->getWebsiteId();
+        $buyer = $this->buyerStatus->getBuyerForCustomer($customerId, $websiteId);
+
+        $refreshed = !$this->getData('banner_only')
+            && $this->limitRefresher->refreshIfStale($buyer, (int) $store->getId(), $websiteId);
+        if ($refreshed) {
+            $buyer = $this->buyerStatus->getBuyerForCustomer($customerId, $websiteId);
+        }
+
+        $this->buyer = $buyer;
+        $this->buyerLoaded = true;
+        return $buyer;
     }
 
     /**
-     * Returns the buyer state.
+     * Returns the onboarding state of the logged in customer, 'none' before the first application.
      *
      * @return string
      */
@@ -62,7 +117,7 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Returns the onboarding type.
+     * Returns the configured onboarding type.
      *
      * @return string
      */
@@ -72,7 +127,27 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Returns the apply URL.
+     * Checks whether the customer can still apply.
+     *
+     * @return bool
+     */
+    public function canApply(): bool
+    {
+        return in_array($this->getBuyerState(), ['none', BuyerStatus::STATE_INITIATED], true);
+    }
+
+    /**
+     * The Digital Trade Account banner is shown until the customer has applied.
+     *
+     * @return bool
+     */
+    public function isBannerVisible(): bool
+    {
+        return $this->getOnboardingType() === 'trade_account' && $this->canApply();
+    }
+
+    /**
+     * Returns the URL the application is sent to.
      *
      * @return string
      */
@@ -82,7 +157,17 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Formats the cents.
+     * Returns the URL of the Mondu account section.
+     *
+     * @return string
+     */
+    public function getAccountUrl(): string
+    {
+        return $this->getUrl(Index::ACCOUNT_PATH, ['_fragment' => 'mondu-account']);
+    }
+
+    /**
+     * Formats an amount in cents in the store currency.
      *
      * @param int|null $cents
      * @return string
@@ -96,7 +181,7 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Returns the eligible terms.
+     * Returns the payment methods and net terms Mondu allows for the buyer.
      *
      * @return array
      */
@@ -115,7 +200,7 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Returns the URL of the Mondu GDPR notice.
+     * Returns the URL of the Mondu GDPR notice for buyers.
      *
      * @return string
      */

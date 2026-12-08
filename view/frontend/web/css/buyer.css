@@ -127,3 +127,121 @@
     font-size: 12px;
     color: #999;
 }
+
+.mondu-buyer-account {
+    margin-bottom: 40px;
+}
+
+.mondu-buyer-title {
+    margin-bottom: 15px;
+}
+
+.mondu-dta-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin: 0 0 30px;
+    padding: 28px 32px;
+    border-radius: 16px;
+    background: #a171f7;
+    color: #fff;
+}
+
+.mondu-dta-banner__content {
+    max-width: 480px;
+}
+
+.mondu-dta-banner__title {
+    margin: 0 0 10px;
+    color: #fff;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.mondu-dta-banner__text {
+    margin: 0 0 20px;
+    color: #fff;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.mondu-dta-banner .mondu-consent-field {
+    margin: 0 0 16px;
+    font-size: 13px;
+}
+
+.mondu-dta-banner .mondu-consent-field label,
+.mondu-dta-banner .mondu-consent-field a {
+    color: #fff;
+}
+
+.mondu-dta-banner .mondu-consent-field a {
+    text-decoration: underline;
+}
+
+.mondu-dta-banner__button,
+.mondu-dta-banner__button:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 12px 28px;
+    border: 1px solid #e3e5e8;
+    border-radius: 999px;
+    background: #fff;
+    color: #1d2128;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.mondu-dta-banner__button:hover,
+.mondu-dta-banner__button:focus {
+    background: #f4effe;
+    color: #1d2128;
+    text-decoration: none;
+}
+
+.mondu-dta-banner__button.disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.mondu-dta-banner__arrow {
+    font-size: 18px;
+}
+
+.mondu-dta-banner__powered {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 0 6px;
+    color: rgba(255, 255, 255, .8);
+    font-size: 13px;
+}
+
+.mondu-dta-banner__powered img {
+    height: 13px;
+    width: auto;
+    opacity: .8;
+}
+
+.mondu-dta-banner__image {
+    flex-shrink: 0;
+    width: 200px;
+    height: auto;
+}
+
+@media (max-width: 640px) {
+    .mondu-dta-banner {
+        padding: 22px 20px;
+    }
+
+    .mondu-dta-banner__image {
+        display: none;
+    }
+}
