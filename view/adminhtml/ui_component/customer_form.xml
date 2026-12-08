@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <htmlContent name="customer_edit_tab_view_content">
+        <block class="Magento\Customer\Block\Adminhtml\Edit\Tab\View" name="customer_edit_tab_view">
+            <block class="Mondu\Mondu\Block\Adminhtml\Customer\MonduAccount"
+                   name="mondu_customer_account"
+                   template="Mondu_Mondu::customer/mondu_account.phtml"/>
+        </block>
+    </htmlContent>
+</form>

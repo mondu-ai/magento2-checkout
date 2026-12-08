@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mondu\Mondu\Block\Customer;
 
+use IntlDateFormatter;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
@@ -25,6 +26,13 @@ class BuyerAccount extends Template
 {
     private const GDPR_URL = 'https://www.mondu.ai/gdpr-notification-for-buyers/';
     private const GDPR_URL_UK = 'https://www.mondu.ai/en-gb/gdpr-notification-for-buyers/';
+    private const GDPR_URLS = [
+        'de' => 'https://www.mondu.ai/de/gdpr-notification-for-buyers/',
+        'nl' => 'https://www.mondu.ai/nl/gdpr-notification-for-buyers/',
+        'fr' => 'https://www.mondu.ai/fr/reglement-general-sur-la-protection-des-donnees-pour-les-acheteurs/',
+        'it' => 'https://www.mondu.ai/it/gdpr-notifica-per-acquirenti/',
+        'es' => 'https://www.mondu.ai/es/rgpd-notificacion-para-compradores/',
+    ];
 
     /**
      * Buyer of the logged in customer
@@ -207,7 +215,8 @@ class BuyerAccount extends Template
     /**
      * Returns the URL of the Mondu GDPR notice for buyers.
      *
-     * The UK notice is used when the default country of the store view is the United Kingdom.
+     * The UK notice is used when the default country of the store view is the United Kingdom, otherwise the
+     * notice in the language of the store view, English when Mondu has none in that language.
      *
      * @return string
      */
@@ -217,7 +226,30 @@ class BuyerAccount extends Template
             DirectoryHelper::XML_PATH_DEFAULT_COUNTRY,
             ScopeInterface::SCOPE_STORE
         );
+        if ($country === 'GB') {
+            return self::GDPR_URL_UK;
+        }
 
-        return $country === 'GB' ? self::GDPR_URL_UK : self::GDPR_URL;
+        $locale = (string) $this->_scopeConfig->getValue(
+            DirectoryHelper::XML_PATH_DEFAULT_LOCALE,
+            ScopeInterface::SCOPE_STORE
+        );
+
+        return self::GDPR_URLS[strtok($locale, '_')] ?? self::GDPR_URL;
+    }
+
+    /**
+     * Returns when the purchasing limit was last updated, in the timezone of the store view.
+     *
+     * @return string
+     */
+    public function getLastUpdated(): string
+    {
+        $updatedAt = $this->getBuyerData()['purchasing_limit_updated_at'] ?? null;
+        if (!$updatedAt) {
+            return '';
+        }
+
+        return $this->_localeDate->formatDateTime($updatedAt, IntlDateFormatter::MEDIUM, IntlDateFormatter::MEDIUM);
     }
 }

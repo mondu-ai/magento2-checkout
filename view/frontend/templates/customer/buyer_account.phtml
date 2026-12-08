@@ -141,9 +141,10 @@ $logoUrl = $block->getViewFileUrl('Mondu_Mondu::images/mondu_logo.svg');
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($buyerData['purchasing_limit_updated_at'])): ?>
+            <?php $lastUpdated = $block->getLastUpdated(); ?>
+            <?php if ($lastUpdated): ?>
                 <p class="mondu-last-updated">
-                    <?= $escaper->escapeHtml(__('Last updated: %1', $buyerData['purchasing_limit_updated_at'])) ?>
+                    <?= $escaper->escapeHtml(__('Last updated: %1', $lastUpdated)) ?>
                 </p>
             <?php endif; ?>
         </div>
