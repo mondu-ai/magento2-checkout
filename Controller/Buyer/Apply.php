@@ -89,7 +89,7 @@ class Apply implements ActionInterface
                 return $result->setData([
                     'success' => false,
                     'message' => match ($existing['state']) {
-                        BuyerStatus::STATE_ACCEPTED => __('You already have an approved Mondu trade account.'),
+                        BuyerStatus::STATE_ACCEPTED => __('You already have an approved Mondu account.'),
                         BuyerStatus::STATE_DECLINED => __('Your application was declined.'),
                         default => __('Your application is already being reviewed.'),
                     },

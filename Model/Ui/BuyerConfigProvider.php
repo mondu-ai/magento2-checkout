@@ -6,6 +6,7 @@ namespace Mondu\Mondu\Model\Ui;
 
 use Magento\Checkout\Model\ConfigProviderInterface;
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\Pricing\PriceCurrencyInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Mondu\Mondu\Helpers\BuyerStatus;
 
@@ -16,12 +17,14 @@ class BuyerConfigProvider implements ConfigProviderInterface
      * @param BuyerStatus $buyerStatus
      * @param ConfigProvider $configProvider
      * @param StoreManagerInterface $storeManager
+     * @param PriceCurrencyInterface $priceCurrency
      */
     public function __construct(
         private readonly CustomerSession $customerSession,
         private readonly BuyerStatus $buyerStatus,
         private readonly ConfigProvider $configProvider,
         private readonly StoreManagerInterface $storeManager,
+        private readonly PriceCurrencyInterface $priceCurrency,
     ) {
     }
 
@@ -46,6 +49,9 @@ class BuyerConfigProvider implements ConfigProviderInterface
                             'purchasing_limit_cents' => $buyer['purchasing_limit_cents'] ?? null,
                             'balance_cents' => $buyer['balance_cents'] ?? null,
                             'max_purchase_value_cents' => $buyer['max_purchase_value_cents'] ?? null,
+                            'max_purchase_value_formatted' => isset($buyer['max_purchase_value_cents'])
+                                ? $this->priceCurrency->format((int) $buyer['max_purchase_value_cents'] / 100, false)
+                                : null,
                         ];
                     }
                 } catch (\Exception $e) {

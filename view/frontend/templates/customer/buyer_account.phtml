@@ -7,28 +7,27 @@
 
 $buyerState = $block->getBuyerState();
 $buyerData = $block->getBuyerData();
-$onboardingType = $block->getOnboardingType();
 $applyUrl = $block->getApplyUrl();
 $gdprUrl = $block->getGdprUrl();
+$logoUrl = $block->getViewFileUrl('Mondu_Mondu::images/mondu_logo.svg');
 ?>
 
-<div class="mondu-buyer-account">
-    <?php if (in_array($buyerState, ['none', 'initiated'], true)): ?>
+<div class="mondu-buyer-account" id="mondu-account">
+    <div class="block-title mondu-buyer-title">
+        <strong><?= $escaper->escapeHtml(__('Mondu Account')) ?></strong>
+    </div>
+    <?php if ($block->isBannerVisible()): ?>
+        <?= /* @noEscape */ $block->fetchView($block->getTemplateFile('Mondu_Mondu::customer/dta_banner.phtml')) ?>
+
+    <?php elseif ($block->canApply()): ?>
         <div class="mondu-buyer-apply">
             <div class="mondu-buyer-logo">
-                <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"
-                     alt="Mondu" width="120"/>
+                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
             </div>
-            <h2><?= $escaper->escapeHtml(__('Apply for a Mondu Trade Account')) ?></h2>
-            <?php if ($onboardingType === 'trade_account'): ?>
-                <p><?= $escaper->escapeHtml(__(
-                    'Get a Digital Trade Account and pay for multiple orders with a single billing statement.'
-                )) ?></p>
-            <?php else: ?>
-                <p><?= $escaper->escapeHtml(__(
-                    'Apply for a Mondu account to use flexible B2B payment methods at checkout.'
-                )) ?></p>
-            <?php endif; ?>
+            <h2><?= $escaper->escapeHtml(__('Apply for a Mondu Account')) ?></h2>
+            <p><?= $escaper->escapeHtml(__(
+                'Apply for a Mondu account to use flexible B2B payment methods at checkout.'
+            )) ?></p>
 
             <div class="mondu-gdpr-notice">
                 <p>
@@ -59,10 +58,9 @@ $gdprUrl = $block->getGdprUrl();
     <?php elseif ($buyerState === 'declined'): ?>
         <div class="mondu-buyer-declined">
             <div class="mondu-buyer-logo">
-                <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"
-                     alt="Mondu" width="120"/>
+                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
             </div>
-            <h2><?= $escaper->escapeHtml(__('Mondu Trade Account')) ?></h2>
+            <h2><?= $escaper->escapeHtml(__('Mondu Account')) ?></h2>
             <div class="message warning">
                 <span><?= $escaper->escapeHtml(__('Your application was declined.')) ?></span>
             </div>
@@ -71,8 +69,7 @@ $gdprUrl = $block->getGdprUrl();
     <?php elseif ($buyerState === 'pending'): ?>
         <div class="mondu-buyer-pending">
             <div class="mondu-buyer-logo">
-                <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"
-                     alt="Mondu" width="120"/>
+                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
             </div>
             <h2><?= $escaper->escapeHtml(__('Application Under Review')) ?></h2>
             <div class="mondu-status-badge pending">
@@ -87,8 +84,7 @@ $gdprUrl = $block->getGdprUrl();
         <div class="mondu-buyer-approved">
             <div class="mondu-buyer-header">
                 <div class="mondu-buyer-logo">
-                    <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/mondu_big.svg')) ?>"
-                         alt="Mondu" width="120"/>
+                    <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
                 </div>
                 <div class="mondu-status-badge approved">
                     <?= $escaper->escapeHtml(__('Approved')) ?>

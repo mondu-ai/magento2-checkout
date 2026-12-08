@@ -231,7 +231,7 @@
                     <field id="buyer_onboarding_enabled" translate="label comment" type="select" sortOrder="1"
                            showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                         <label>Enable Buyer Onboarding</label>
-                        <comment>Allow customers to apply for a Mondu trade account from their account page</comment>
+                        <comment>Allow customers to create a Mondu account directly from their account page and see their individual purchasing limit.</comment>
                         <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                         <config_path>payment/mondu/buyer_onboarding_enabled</config_path>
                     </field>

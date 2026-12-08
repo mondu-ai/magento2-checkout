@@ -1,0 +1,54 @@
+<?php
+/**
+ * Digital Trade Account banner. On the account dashboard it links to the Mondu account, in the Mondu account it
+ * holds the consent and the apply button.
+ *
+ * @var \Mondu\Mondu\Block\Customer\BuyerAccount $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+$isLink = (bool) $block->getData('banner_only');
+?>
+<div class="mondu-dta-banner">
+    <div class="mondu-dta-banner__content">
+        <h2 class="mondu-dta-banner__title"><?= $escaper->escapeHtml(__('Apply for a Digital Trade Account')) ?></h2>
+        <p class="mondu-dta-banner__text"><?= $escaper->escapeHtml(__(
+            'Make one simple monthly payment for multiple repeat orders and settle with net terms - at no additional cost.' // phpcs:ignore Generic.Files.LineLength.TooLong
+        )) ?></p>
+
+        <?php if ($isLink): ?>
+            <a class="mondu-dta-banner__button" href="<?= $escaper->escapeUrl($block->getAccountUrl()) ?>">
+                <span><?= $escaper->escapeHtml(__('Apply now')) ?></span>
+                <span class="mondu-dta-banner__arrow" aria-hidden="true">&rarr;</span>
+            </a>
+        <?php else: ?>
+            <div class="mondu-consent-field">
+                <input type="checkbox" id="mondu-gdpr-consent" name="gdpr_consent" value="1"/>
+                <label for="mondu-gdpr-consent">
+                    <?= $escaper->escapeHtml(__('I consent to the processing of my personal data by Mondu GmbH')) ?>
+                    <?php $gdprLink = __(
+                        '<a href="%1" target="_blank" rel="noopener">privacy information</a>',
+                        $escaper->escapeUrl($block->getGdprUrl())
+                    ); ?>
+                    (<?= /* @noEscape */ $gdprLink ?>)
+                </label>
+            </div>
+            <button type="button"
+                    class="mondu-dta-banner__button mondu-apply-btn"
+                    id="mondu-apply-button"
+                    data-apply-url="<?= $escaper->escapeUrl($block->getApplyUrl()) ?>">
+                <span><?= $escaper->escapeHtml(__('Apply now')) ?></span>
+                <span class="mondu-dta-banner__arrow" aria-hidden="true">&rarr;</span>
+            </button>
+        <?php endif; ?>
+
+        <p class="mondu-dta-banner__powered">
+            <span><?= $escaper->escapeHtml(__('Powered by')) ?></span>
+            <?php $wordmarkUrl = $block->getViewFileUrl('Mondu_Mondu::images/mondu_wordmark_white.svg'); ?>
+            <img src="<?= $escaper->escapeUrl($wordmarkUrl) ?>" alt="Mondu" width="64" height="16"/>
+        </p>
+    </div>
+    <img class="mondu-dta-banner__image"
+         src="<?= $escaper->escapeUrl($block->getViewFileUrl('Mondu_Mondu::images/dta_banner.png')) ?>"
+         alt="" width="200" height="154"/>
+</div>
