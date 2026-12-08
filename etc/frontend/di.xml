@@ -23,6 +23,10 @@
             <argument name="customerSession" xsi:type="object">Magento\Customer\Model\Session\Proxy</argument>
         </arguments>
     </type>
+    <type name="Magento\Vault\Block\Customer\CreditCards">
+        <plugin name="mondu_hide_empty_stored_payment_methods"
+                type="Mondu\Mondu\Plugin\Magento\Vault\Block\Customer\CreditCards"/>
+    </type>
     <type name="Mondu\Mondu\Block\Info">
         <arguments>
             <argument name="data" xsi:type="array">
