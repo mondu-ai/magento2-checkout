@@ -15,9 +15,18 @@
         <!-- ko template: getTemplate() --><!-- /ko -->
         <!--/ko-->
         <!-- ko if: getBuyerPurchasingLimitFormatted() -->
-        <div class="mondu-buyer-limit-info" style="padding: 8px 12px; background: #e6f4ea; border-radius: 4px; margin-bottom: 10px; font-size: 13px;">
+        <div class="mondu-buyer-limit-info"
+             style="padding: 8px 12px; border-radius: 4px; margin-bottom: 10px; font-size: 13px;"
+             data-bind="style: isLimitInsufficient()
+                 ? {background: '#fff4d6', border: '1px solid #f3c74f'}
+                 : {background: '#e6f4ea', border: '1px solid transparent'}">
             <span data-bind="i18n: 'Your available Mondu purchasing limit:'"></span>
             <strong data-bind="text: getBuyerPurchasingLimitFormatted()"></strong>
+            <!-- ko if: isLimitInsufficient() -->
+            <div class="mondu-buyer-limit-warning"
+                 style="margin-top: 4px;"
+                 data-bind="i18n: 'Your purchasing limit may not be sufficient for a successful order.'"></div>
+            <!-- /ko -->
         </div>
         <!-- /ko -->
         <div class="mondu-net-term field" data-bind="visible: isNetTermVisible()">
