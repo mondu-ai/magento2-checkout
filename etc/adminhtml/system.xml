@@ -260,7 +260,7 @@
                     <field id="buyer_onboarding_type" translate="label comment" type="select" sortOrder="2"
                            showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                         <label>Onboarding Type</label>
-                        <comment>Hosted Onboarding: standard payment methods. Digital Trade Account: adds billing statement (Pay on Account).</comment>
+                        <comment>Hosted Onboarding: standard payment methods with purchasing limit indication. Digital Trade Account: adds billing statement (Pay on Account).</comment>
                         <source_model>Mondu\Mondu\Model\Config\Source\OnboardingType</source_model>
                         <config_path>payment/mondu/buyer_onboarding_type</config_path>
                     </field>
