@@ -138,14 +138,17 @@ test.describe.serial('Buyer Onboarding', () => {
     }
   })
 
-  test('navigation link appears in customer account', async ({ page }) => {
+  test('the Mondu account is on the Stored Payment Methods page', async ({ page }) => {
     await loginCustomer(page)
     await page.goto(`${MAGENTO_URL}/customer/account/`)
 
-    const navLink = page.locator('a[href*="mondu/buyer"]')
-    const isVisible = await navLink.isVisible({ timeout: 5_000 }).catch(() => false)
-    console.log(`Mondu Trade Account nav link visible: ${isVisible}`)
-    expect(isVisible).toBe(true)
+    // no own navigation link any more
+    await expect(page.locator('a[href*="mondu/buyer"]')).toHaveCount(0)
+
+    // the former page sends the customer to the Mondu account
+    await page.goto(`${MAGENTO_URL}/mondu/buyer/index`)
+    await page.waitForURL('**/vault/cards/listaction/**')
+    await expect(page.locator('#mondu-account')).toBeVisible()
   })
 })
 
