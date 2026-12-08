@@ -31,7 +31,7 @@ class Declined implements ActionInterface
         $this->messageManager->addWarningMessage(__('Your application was declined.'));
 
         $redirect = $this->redirectFactory->create();
-        $redirect->setPath('mondu/buyer/index');
+        $redirect->setPath(Index::ACCOUNT_PATH);
         return $redirect;
     }
 }

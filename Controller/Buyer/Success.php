@@ -59,7 +59,7 @@ class Success implements ActionInterface
         );
 
         $redirect = $this->redirectFactory->create();
-        $redirect->setPath('mondu/buyer/index');
+        $redirect->setPath(Index::ACCOUNT_PATH);
         return $redirect;
     }
 }
