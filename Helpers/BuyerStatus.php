@@ -163,6 +163,8 @@ class BuyerStatus
      * @param string $state
      * @param string|null $companyName
      * @param int[] $websiteIds Websites whose Mondu account sent the webhook
+     * @param string|null $registrationNumber
+     * @param array|null $registeredAddress
      * @return bool False when no record matches the webhook
      */
     public function updateBuyerFromWebhook(
@@ -170,7 +172,9 @@ class BuyerStatus
         ?string $buyerUuid,
         string $state,
         ?string $companyName = null,
-        array $websiteIds = []
+        array $websiteIds = [],
+        ?string $registrationNumber = null,
+        ?array $registeredAddress = null
     ): bool {
         $ids = $this->findBuyerIdsForWebhook($externalReferenceId, $buyerUuid, $websiteIds);
         if ($ids === []) {
@@ -194,6 +198,12 @@ class BuyerStatus
         }
         if ($companyName) {
             $data['company_name'] = $companyName;
+        }
+        if ($registrationNumber) {
+            $data['registration_number'] = $registrationNumber;
+        }
+        if ($registeredAddress) {
+            $data['registered_address'] = $this->serializer->serialize($registeredAddress);
         }
         $this->updateColumns($ids, $data);
 

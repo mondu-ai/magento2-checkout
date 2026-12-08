@@ -27,4 +27,8 @@
     <event name="payment_method_assign_data_monduinstallmentbyinvoice">
         <observer name="monduinstallmentbyinvoice_assign_data" instance="Mondu\Mondu\Observer\Payment\DataAssignObserver"/>
     </event>
+    <event name="payment_method_is_active">
+        <observer name="mondu_hide_without_purchasing_limit"
+                  instance="Mondu\Mondu\Observer\Payment\HideWithoutPurchasingLimit"/>
+    </event>
 </config>

@@ -9,13 +9,18 @@ use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Phrase;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
+use Magento\Framework\Serialize\SerializerInterface;
+use Magento\Ui\Component\Layout\Tabs\TabInterface;
 use Mondu\Mondu\Helpers\BuyerStatus;
 
 /**
- * The Mondu account of the customer on the Customer View tab: onboarding state and purchasing limit.
+ * The Mondu tab of the customer in the admin: onboarding state, company data and purchasing limit.
+ *
+ * A tab of its own, so other extensions that change the Customer View tab do not hide it.
  */
-class MonduAccount extends Template
+class MonduAccount extends Template implements TabInterface
 {
     /**
      * Buyer of the customer
@@ -43,6 +48,7 @@ class MonduAccount extends Template
      * @param CustomerRepositoryInterface $customerRepository
      * @param BuyerStatus $buyerStatus
      * @param PriceCurrencyInterface $priceCurrency
+     * @param SerializerInterface $serializer
      * @param array $data
      */
     public function __construct(
@@ -50,19 +56,68 @@ class MonduAccount extends Template
         private readonly CustomerRepositoryInterface $customerRepository,
         private readonly BuyerStatus $buyerStatus,
         private readonly PriceCurrencyInterface $priceCurrency,
+        private readonly SerializerInterface $serializer,
         array $data = []
     ) {
         parent::__construct($context, $data);
     }
 
     /**
-     * Renders nothing for customers without a Mondu account.
-     *
-     * @return string
+     * @inheritdoc
      */
-    protected function _toHtml(): string
+    public function getTabLabel(): Phrase
     {
-        return $this->getBuyer() ? parent::_toHtml() : '';
+        return __('Mondu');
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function getTabTitle(): Phrase
+    {
+        return __('Mondu Account');
+    }
+
+    /**
+     * The tab is shown for saved customers only.
+     *
+     * @return bool
+     */
+    public function canShowTab(): bool
+    {
+        return (bool) $this->getRequest()->getParam('id');
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function isHidden(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function getTabClass(): string
+    {
+        return '';
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function getTabUrl(): string
+    {
+        return '';
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function isAjaxLoaded(): bool
+    {
+        return false;
     }
 
     /**
@@ -139,6 +194,27 @@ class MonduAccount extends Template
         }
 
         return $this->priceCurrency->format((int) $cents / 100, false, 2, $storeId);
+    }
+
+    /**
+     * Returns the registered address of the company from the buyer/accepted webhook.
+     *
+     * @return array
+     */
+    public function getRegisteredAddress(): array
+    {
+        $address = $this->getBuyer()['registered_address'] ?? null;
+        if (!$address) {
+            return [];
+        }
+
+        try {
+            $address = $this->serializer->unserialize($address);
+        } catch (\InvalidArgumentException $e) {
+            return [];
+        }
+
+        return is_array($address) ? $address : [];
     }
 
     /**

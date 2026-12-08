@@ -837,7 +837,9 @@ class Index implements ActionInterface
             $buyerUuid,
             $state,
             $companyName,
-            $websiteIds
+            $websiteIds,
+            $this->getRegistrationNumber($params),
+            $this->getRegisteredAddress($params)
         );
 
         if ($updated && $state === BuyerStatus::STATE_ACCEPTED && $buyerUuid) {
@@ -860,6 +862,43 @@ class Index implements ActionInterface
         }
 
         return [['message' => 'ok', 'error' => 0], 200];
+    }
+
+    /**
+     * Reads the registration number of the company from a buyer webhook.
+     *
+     * @param array $params
+     * @return string|null
+     */
+    private function getRegistrationNumber(array $params): ?string
+    {
+        $number = $params['buyer']['registration_number'] ?? null;
+
+        return is_scalar($number) && (string) $number !== '' ? (string) $number : null;
+    }
+
+    /**
+     * Reads the registered address of the company from a buyer webhook, only the fields shown in the admin.
+     *
+     * @param array $params
+     * @return array|null
+     */
+    private function getRegisteredAddress(array $params): ?array
+    {
+        $address = $params['buyer']['registered_address'] ?? null;
+        if (!is_array($address)) {
+            return null;
+        }
+
+        $fields = ['normalized_address', 'city', 'zip_code', 'country_code'];
+        $result = [];
+        foreach ($fields as $field) {
+            if (isset($address[$field]) && is_scalar($address[$field]) && (string) $address[$field] !== '') {
+                $result[$field] = (string) $address[$field];
+            }
+        }
+
+        return $result ?: null;
     }
 
     /**
