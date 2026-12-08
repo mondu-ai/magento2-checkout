@@ -205,8 +205,9 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Returns the URL of the Mondu GDPR notice for buyers, the UK one when the default country of the store view
-     * is the United Kingdom.
+     * Returns the URL of the Mondu GDPR notice for buyers.
+     *
+     * The UK notice is used when the default country of the store view is the United Kingdom.
      *
      * @return string
      */
