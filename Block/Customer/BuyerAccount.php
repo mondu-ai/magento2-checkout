@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Mondu\Mondu\Block\Customer;
 
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
 use Magento\Framework\Serialize\SerializerInterface;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
+use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Mondu\Mondu\Controller\Buyer\Index;
 use Mondu\Mondu\Helpers\BuyerStatus;
@@ -21,6 +23,9 @@ use Mondu\Mondu\Service\BuyerLimitRefresher;
  */
 class BuyerAccount extends Template
 {
+    private const GDPR_URL = 'https://www.mondu.ai/gdpr-notification-for-buyers/';
+    private const GDPR_URL_UK = 'https://www.mondu.ai/en-gb/gdpr-notification-for-buyers/';
+
     /**
      * Buyer of the logged in customer
      *
@@ -200,12 +205,18 @@ class BuyerAccount extends Template
     }
 
     /**
-     * Returns the URL of the Mondu GDPR notice for buyers.
+     * Returns the URL of the Mondu GDPR notice for buyers, the UK one when the default country of the store view
+     * is the United Kingdom.
      *
      * @return string
      */
     public function getGdprUrl(): string
     {
-        return 'https://www.mondu.ai/en-gb/gdpr-notification-for-buyers-uk/';
+        $country = $this->_scopeConfig->getValue(
+            DirectoryHelper::XML_PATH_DEFAULT_COUNTRY,
+            ScopeInterface::SCOPE_STORE
+        );
+
+        return $country === 'GB' ? self::GDPR_URL_UK : self::GDPR_URL;
     }
 }
