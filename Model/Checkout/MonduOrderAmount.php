@@ -31,10 +31,8 @@ class MonduOrderAmount
             : null;
         $monduCurrency = isset($monduOrder['currency']) ? (string) $monduOrder['currency'] : null;
 
-        if ($monduCents === $magentoCents
-            && $monduCurrency !== null
-            && strcasecmp($monduCurrency, (string) $baseCurrencyCode) === 0
-        ) {
+        $sameCurrency = $monduCurrency !== null && strcasecmp($monduCurrency, (string) $baseCurrencyCode) === 0;
+        if ($sameCurrency && $monduCents === $magentoCents) {
             return null;
         }
 
