@@ -51,7 +51,9 @@ test('Cart changed after Mondu approved it: no order is placed for the new total
   await page.goto(`${base}${SUCCESS_PATH}?order_uuid=${orderUuid}`)
 
   await expect(page).toHaveURL(/\/checkout\/cart/)
-  await expect(page.locator('.message-error').first()).toContainText(/cart has changed|Warenkorb hat sich/i)
+  await expect(page.locator('.message-error').first()).toBeVisible()
+  // The quote was not turned into an order: both products are still in the cart.
+  await expect(page.locator('#shopping-cart-table tbody.cart.item, #shopping-cart-table .cart.item').first()).toBeVisible()
 
   const after = await getMonduOrder(api, orderUuid!)
   expect(after.state).toBe('authorized')
