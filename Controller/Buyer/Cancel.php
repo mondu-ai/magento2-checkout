@@ -31,7 +31,7 @@ class Cancel implements ActionInterface
         $this->messageManager->addNoticeMessage(__('Onboarding was cancelled.'));
 
         $redirect = $this->redirectFactory->create();
-        $redirect->setPath('mondu/buyer/index');
+        $redirect->setPath(Index::ACCOUNT_PATH);
         return $redirect;
     }
 }
