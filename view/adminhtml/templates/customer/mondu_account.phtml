@@ -5,41 +5,72 @@
  */
 
 $buyer = $block->getBuyer();
+$address = $block->getRegisteredAddress();
+$addressRows = [
+    'normalized_address' => __('Registered Address'),
+    'zip_code' => __('ZIP Code'),
+    'city' => __('City'),
+    'country_code' => __('Country'),
+];
 ?>
 <div class="entry-edit fieldset-wrapper mondu-customer-account">
     <div class="fieldset-wrapper-title">
         <span class="title"><?= $escaper->escapeHtml(__('Mondu Account')) ?></span>
     </div>
-    <table class="admin__table-secondary">
-        <tbody>
-        <tr>
-            <th><?= $escaper->escapeHtml(__('Status')) ?>:</th>
-            <td><?= $escaper->escapeHtml($block->getStateLabel()) ?></td>
-        </tr>
-        <?php if (!empty($buyer['company_name'])): ?>
+    <?php if (!$buyer): ?>
+        <p><?= $escaper->escapeHtml(__('This customer has not applied for a Mondu account yet.')) ?></p>
+    <?php else: ?>
+        <table class="admin__table-secondary">
+            <tbody>
             <tr>
-                <th><?= $escaper->escapeHtml(__('Company')) ?>:</th>
-                <td><?= $escaper->escapeHtml($buyer['company_name']) ?></td>
+                <th><?= $escaper->escapeHtml(__('Status')) ?>:</th>
+                <td><?= $escaper->escapeHtml($block->getStateLabel()) ?></td>
             </tr>
-        <?php endif; ?>
-        <?php if ($block->isApproved()): ?>
-            <tr>
-                <th><?= $escaper->escapeHtml(__('Total Limit')) ?>:</th>
-                <td><?= $escaper->escapeHtml($block->formatCents($buyer['purchasing_limit_cents'] ?? null)) ?></td>
-            </tr>
-            <tr>
-                <th><?= $escaper->escapeHtml(__('Outstanding Balance')) ?>:</th>
-                <td><?= $escaper->escapeHtml($block->formatCents($buyer['balance_cents'] ?? null)) ?></td>
-            </tr>
-            <tr>
-                <th><?= $escaper->escapeHtml(__('Available for Purchases')) ?>:</th>
-                <td><?= $escaper->escapeHtml($block->formatCents($buyer['max_purchase_value_cents'] ?? null)) ?></td>
-            </tr>
-            <tr>
-                <th><?= $escaper->escapeHtml(__('Last Updated')) ?>:</th>
-                <td><?= $escaper->escapeHtml($block->getLastUpdated() ?: '-') ?></td>
-            </tr>
-        <?php endif; ?>
-        </tbody>
-    </table>
+            <?php if (!empty($buyer['buyer_uuid'])): ?>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Mondu Buyer UUID')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($buyer['buyer_uuid']) ?></td>
+                </tr>
+            <?php endif; ?>
+            <?php if (!empty($buyer['company_name'])): ?>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Company')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($buyer['company_name']) ?></td>
+                </tr>
+            <?php endif; ?>
+            <?php if (!empty($buyer['registration_number'])): ?>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Registration Number')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($buyer['registration_number']) ?></td>
+                </tr>
+            <?php endif; ?>
+            <?php foreach ($addressRows as $field => $label): ?>
+                <?php if (!empty($address[$field])): ?>
+                    <tr>
+                        <th><?= $escaper->escapeHtml($label) ?>:</th>
+                        <td><?= $escaper->escapeHtml($address[$field]) ?></td>
+                    </tr>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <?php if ($block->isApproved()): ?>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Total Limit')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($block->formatCents($buyer['purchasing_limit_cents'] ?? null)) ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Outstanding Balance')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($block->formatCents($buyer['balance_cents'] ?? null)) ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Available for Purchases')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($block->formatCents($buyer['max_purchase_value_cents'] ?? null)) ?></td>
+                </tr>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Last Updated')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($block->getLastUpdated() ?: '-') ?></td>
+                </tr>
+            <?php endif; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
 </div>

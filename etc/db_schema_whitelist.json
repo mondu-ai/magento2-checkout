@@ -53,7 +53,9 @@
             "eligible_terms": true,
             "purchasing_limit_updated_at": true,
             "created_at": true,
-            "updated_at": true
+            "updated_at": true,
+            "registration_number": true,
+            "registered_address": true
         },
         "index": {
             "MONDU_BUYERS_BUYER_UUID": true,
