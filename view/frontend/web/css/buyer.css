@@ -85,6 +85,10 @@
     border-radius: 4px;
 }
 
+.mondu-purchasing-limit h3 {
+    margin-top: 0;
+}
+
 .mondu-limit-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
