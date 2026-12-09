@@ -55,6 +55,10 @@ define([
 
         getBuyerPurchasingLimitFormatted: function () {
             var buyerData = window.checkoutConfig.payment.mondu_buyer;
+            // Pay Now is collected from the bank account right away, the purchasing limit does not apply.
+            if (this.getCode() === 'mondupaynow') {
+                return '';
+            }
             return buyerData && buyerData.is_onboarded && buyerData.max_purchase_value_formatted
                 ? buyerData.max_purchase_value_formatted
                 : '';
