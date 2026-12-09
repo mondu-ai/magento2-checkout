@@ -10,13 +10,19 @@ use Magento\Framework\Event\ObserverInterface;
 use Magento\Quote\Api\Data\CartInterface;
 use Magento\Store\Model\ScopeInterface;
 use Mondu\Mondu\Helpers\BuyerStatus;
+use Mondu\Mondu\Helpers\PaymentMethod;
 use Throwable;
 
 /**
  * Hides the Mondu payment methods from an approved buyer who has no purchasing limit left.
+ *
+ * Pay Now stays: the money is collected from the buyer's bank account right away, so it
+ * does not depend on the purchasing limit.
  */
 class HideWithoutPurchasingLimit implements ObserverInterface
 {
+    private const NOT_LIMITED = [PaymentMethod::MAPPING[PaymentMethod::PAY_NOW]];
+
     /**
      * Decisions per customer and website
      *
@@ -52,6 +58,9 @@ class HideWithoutPurchasingLimit implements ObserverInterface
         }
         // Every Mondu method code starts with "mondu", Pay Now and Pay on account included.
         if (!str_starts_with((string) $method->getCode(), 'mondu')) {
+            return;
+        }
+        if (in_array($method->getCode(), self::NOT_LIMITED, true)) {
             return;
         }
 
