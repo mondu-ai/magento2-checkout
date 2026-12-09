@@ -6,12 +6,7 @@
 
 $buyer = $block->getBuyer();
 $address = $block->getRegisteredAddress();
-$addressRows = [
-    'normalized_address' => __('Registered Address'),
-    'zip_code' => __('ZIP Code'),
-    'city' => __('City'),
-    'country_code' => __('Country'),
-];
+$registeredAddress = $address['normalized_address'] ?? '';
 ?>
 <div class="entry-edit fieldset-wrapper mondu-customer-account">
     <div class="fieldset-wrapper-title">
@@ -44,14 +39,12 @@ $addressRows = [
                     <td><?= $escaper->escapeHtml($buyer['registration_number']) ?></td>
                 </tr>
             <?php endif; ?>
-            <?php foreach ($addressRows as $field => $label): ?>
-                <?php if (!empty($address[$field])): ?>
-                    <tr>
-                        <th><?= $escaper->escapeHtml($label) ?>:</th>
-                        <td><?= $escaper->escapeHtml($address[$field]) ?></td>
-                    </tr>
-                <?php endif; ?>
-            <?php endforeach; ?>
+            <?php if ($registeredAddress): ?>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Registered Address')) ?>:</th>
+                    <td><?= $escaper->escapeHtml($registeredAddress) ?></td>
+                </tr>
+            <?php endif; ?>
             <?php if ($block->isApproved()): ?>
                 <tr>
                     <th><?= $escaper->escapeHtml(__('Total Limit')) ?>:</th>
@@ -63,7 +56,8 @@ $addressRows = [
                 </tr>
                 <tr>
                     <th><?= $escaper->escapeHtml(__('Available for Purchases')) ?>:</th>
-                    <td><?= $escaper->escapeHtml($block->formatCents($buyer['max_purchase_value_cents'] ?? null)) ?></td>
+                    <?php $available = $block->formatCents($buyer['max_purchase_value_cents'] ?? null); ?>
+                    <td><?= $escaper->escapeHtml($available) ?></td>
                 </tr>
                 <tr>
                     <th><?= $escaper->escapeHtml(__('Last Updated')) ?>:</th>
