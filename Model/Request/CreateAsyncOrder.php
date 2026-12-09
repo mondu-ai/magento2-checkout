@@ -51,6 +51,7 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
      * @param OrderHelper $orderHelper
      * @param Resolver $localeResolver
      * @param UrlBuilder $urlBuilder
+     * @param BuyerAccount $buyerAccount
      */
     public function __construct(
         Curl $curl,
@@ -59,6 +60,7 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
         private readonly OrderHelper $orderHelper,
         private readonly Resolver $localeResolver,
         private readonly UrlBuilder $urlBuilder,
+        private readonly BuyerAccount $buyerAccount,
     ) {
         $this->curl = $curl;
     }
@@ -487,6 +489,11 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
 
         if ($customerId) {
             $params['external_reference_id'] = (string) $customerId;
+
+            $accountCreatedAt = $this->buyerAccount->getCreatedAt($customerId);
+            if ($accountCreatedAt !== null) {
+                $params['account_created_at'] = $accountCreatedAt;
+            }
         }
 
         if ($billing) {
