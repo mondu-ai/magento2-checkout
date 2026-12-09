@@ -39,17 +39,15 @@ class HostedOnboarding extends CommonRequest implements RequestInterface
             json_encode($params)
         );
 
-        if (!$resultJson) {
-            throw new LocalizedException(__('Hosted onboarding request failed'));
-        }
-
-        $result = json_decode($resultJson, true);
+        $result = $resultJson ? json_decode($resultJson, true) : null;
 
         if (empty($result['hosted_page_url'])) {
+            $status = (int) $this->curl->getStatus();
             $this->logger?->error('Hosted onboarding: no hosted_page_url in response', [
-                'response' => $result,
+                'status' => $status,
+                'response' => $result ?? $resultJson,
             ]);
-            throw new LocalizedException(__('Hosted onboarding: invalid response'));
+            throw new LocalizedException(__('Hosted onboarding: invalid response (HTTP %1)', $status));
         }
 
         return $result;
