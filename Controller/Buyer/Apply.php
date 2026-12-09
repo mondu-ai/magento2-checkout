@@ -7,6 +7,8 @@ namespace Mondu\Mondu\Controller\Buyer;
 use Exception;
 use Magento\Customer\Api\AddressRepositoryInterface;
 use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Api\Data\AddressInterface;
+use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\ActionInterface;
 use Magento\Framework\App\RequestInterface;
@@ -141,15 +143,15 @@ class Apply implements ActionInterface
                     $payload['company_details']['registration_address']['address_line2'] = $street[1];
                 }
 
-                $phone = $billingAddress->getTelephone();
-                if ($phone) {
-                    $payload['applicant']['phone'] = $phone;
-                }
-
                 $vatId = $billingAddress->getVatId() ?: $customer->getTaxvat();
                 if ($vatId) {
                     $payload['company_details']['vat_number'] = $vatId;
                 }
+            }
+
+            $phone = $this->getApplicantPhone($customer, $billingAddress);
+            if ($phone !== null) {
+                $payload['applicant']['phone'] = $phone;
             }
 
             $locale = $this->storeManager->getStore()->getConfig('general/locale/code') ?: 'en_US';
@@ -188,5 +190,38 @@ class Apply implements ActionInterface
                 'message' => __('An error occurred while processing your application. Please try again.'),
             ]);
         }
+    }
+
+    /**
+     * Phone of the applicant, so the onboarding page does not ask for it.
+     *
+     * Taken from the default billing address, else the default shipping address, else any other
+     * address of the customer that has one.
+     *
+     * @param CustomerInterface $customer
+     * @param AddressInterface|null $billingAddress
+     * @return string|null
+     */
+    private function getApplicantPhone(CustomerInterface $customer, ?AddressInterface $billingAddress): ?string
+    {
+        $addresses = (array) $customer->getAddresses();
+        $defaultShippingId = (string) $customer->getDefaultShipping();
+        usort(
+            $addresses,
+            static fn (AddressInterface $a, AddressInterface $b): int =>
+                ((string) $b->getId() === $defaultShippingId) <=> ((string) $a->getId() === $defaultShippingId)
+        );
+        if ($billingAddress) {
+            array_unshift($addresses, $billingAddress);
+        }
+
+        foreach ($addresses as $address) {
+            $phone = trim((string) $address->getTelephone());
+            if ($phone !== '') {
+                return $phone;
+            }
+        }
+
+        return null;
     }
 }
