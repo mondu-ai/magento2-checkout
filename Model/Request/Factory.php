@@ -118,6 +118,10 @@ class Factory
             ->setEnvironmentInformation($this->moduleHelper->getEnvironmentInformation())
             ->setRequestOrigin($method);
 
+        if (method_exists($model, 'setLogger')) {
+            $model->setLogger($this->monduFileLogger);
+        }
+
         if ($storeId !== null && method_exists($model, 'setStoreId')) {
             $model->setStoreId($storeId);
         }
