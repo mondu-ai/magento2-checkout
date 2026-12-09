@@ -48,6 +48,7 @@ class Transactions extends CommonRequest implements RequestInterface
      * @param UrlInterface $urlBuilder
      * @param PendingCheckout $pendingCheckout
      * @param NetTermConfigProvider $netTermConfigProvider
+     * @param BuyerAccount $buyerAccount
      */
     public function __construct(
         Curl $curl,
@@ -61,6 +62,7 @@ class Transactions extends CommonRequest implements RequestInterface
         private readonly UrlInterface $urlBuilder,
         private readonly PendingCheckout $pendingCheckout,
         private readonly NetTermConfigProvider $netTermConfigProvider,
+        private readonly BuyerAccount $buyerAccount,
     ) {
         $this->curl = $curl;
     }
@@ -286,6 +288,11 @@ class Transactions extends CommonRequest implements RequestInterface
         $vatId = $billing->getVatId();
         if ($vatId !== null && $vatId !== '') {
             $params['vat_number'] = (string) $vatId;
+        }
+
+        $accountCreatedAt = $this->buyerAccount->getCreatedAt($quote->getCustomerId());
+        if ($accountCreatedAt !== null) {
+            $params['account_created_at'] = $accountCreatedAt;
         }
 
         return $this->buyerParams->getBuyerParams($params, $quote);
