@@ -172,7 +172,7 @@ class CreateOrder extends MonduObserver
     /**
      * Refuses to place an order whose total is not the amount Mondu approved.
      *
-     * Runs before the Mondu order is confirmed, so a refused order stays unconfirmed at Mondu.
+     * Runs before the Mondu order is confirmed. The Mondu order of a refused cart is canceled.
      *
      * @param OrderInterface $order
      * @param array $orderData
@@ -196,9 +196,57 @@ class CreateOrder extends MonduObserver
             'order_uuid' => $orderData['uuid'] ?? null,
         ] + $mismatch);
 
+        $this->cancelMismatchedMonduOrder($order, $orderData, $mismatch);
+
         throw new LocalizedException(
             __('Your cart has changed since the payment was approved. Please place the order again.')
         );
+    }
+
+    /**
+     * Cancels the Mondu order the refused cart was approved for.
+     *
+     * No Magento order is placed for it, and placing the order again creates a new Mondu
+     * order, so this one would otherwise stay open. Only done when Mondu returned an amount
+     * and a currency that differ from the order: without them nothing is known to be wrong
+     * with the Mondu order. A failed cancellation is logged and does not stop the refusal.
+     *
+     * @param OrderInterface $order
+     * @param array $orderData
+     * @param array $mismatch
+     * @return void
+     */
+    private function cancelMismatchedMonduOrder(OrderInterface $order, array $orderData, array $mismatch): void
+    {
+        $orderUid = $orderData['uuid'] ?? null;
+        if (!$orderUid || $mismatch['mondu_cents'] === null || $mismatch['mondu_currency'] === null) {
+            return;
+        }
+
+        $notes = sprintf(
+            'The cart changed after the payment was approved. The shop order total was %s %s, '
+            . 'the approved amount %s %s. No order was created in the shop.',
+            number_format($mismatch['magento_cents'] / 100, 2, '.', ''),
+            (string) $mismatch['magento_currency'],
+            number_format($mismatch['mondu_cents'] / 100, 2, '.', ''),
+            (string) $mismatch['mondu_currency']
+        );
+
+        try {
+            $result = $this->requestFactory->create(RequestFactory::CANCEL, (int) $order->getStoreId())
+                ->process(['orderUid' => $orderUid, 'cancelation_notes' => $notes]);
+            $this->monduFileLogger->info('CreateOrder: canceled the Mondu order of the changed cart', [
+                'orderNumber' => $order->getIncrementId(),
+                'order_uuid' => $orderUid,
+                'mondu_state' => $result['order']['state'] ?? null,
+            ]);
+        } catch (Exception $e) {
+            $this->monduFileLogger->error('CreateOrder: could not cancel the Mondu order of the changed cart', [
+                'orderNumber' => $order->getIncrementId(),
+                'order_uuid' => $orderUid,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

@@ -50,9 +50,17 @@ class OrderAmountCheckTest extends TestCase
      */
     private array $requestedTypes = [];
 
+    /**
+     * Params of the cancel request, if one was sent.
+     *
+     * @var array|null
+     */
+    private ?array $cancelParams = null;
+
     protected function setUp(): void
     {
         $this->requestedTypes = [];
+        $this->cancelParams = null;
     }
 
     /**
@@ -61,12 +69,12 @@ class OrderAmountCheckTest extends TestCase
     public static function mismatches(): array
     {
         return [
-            'cart grew after approval' => [731.00, 'EUR', ['real_price_cents' => 6500, 'currency' => 'EUR']],
-            'cart shrank after approval' => [10.00, 'EUR', ['real_price_cents' => 6500, 'currency' => 'EUR']],
-            'one cent more' => [65.01, 'EUR', ['real_price_cents' => 6500, 'currency' => 'EUR']],
-            'other currency' => [65.00, 'GBP', ['real_price_cents' => 6500, 'currency' => 'EUR']],
-            'no amount from Mondu' => [65.00, 'EUR', ['currency' => 'EUR']],
-            'no currency from Mondu' => [65.00, 'EUR', ['real_price_cents' => 6500]],
+            'cart grew after approval' => [731.00, 'EUR', ['real_price_cents' => 6500, 'currency' => 'EUR'], true],
+            'cart shrank after approval' => [10.00, 'EUR', ['real_price_cents' => 6500, 'currency' => 'EUR'], true],
+            'one cent more' => [65.01, 'EUR', ['real_price_cents' => 6500, 'currency' => 'EUR'], true],
+            'other currency' => [65.00, 'GBP', ['real_price_cents' => 6500, 'currency' => 'EUR'], true],
+            'no amount from Mondu' => [65.00, 'EUR', ['currency' => 'EUR'], false],
+            'no currency from Mondu' => [65.00, 'EUR', ['real_price_cents' => 6500], false],
         ];
     }
 
@@ -74,7 +82,8 @@ class OrderAmountCheckTest extends TestCase
     public function testOrderNotMatchingTheMonduOrderIsRefusedBeforeConfirming(
         float $grandTotal,
         string $currency,
-        array $monduAmount
+        array $monduAmount,
+        bool $monduOrderIsCanceled
     ): void {
         $order = $this->createOrder($grandTotal, $currency);
 
@@ -85,7 +94,33 @@ class OrderAmountCheckTest extends TestCase
             $this->assertStringContainsString('Your cart has changed', $e->getMessage());
         }
 
-        $this->assertSame([RequestFactory::TRANSACTION_CONFIRM_METHOD], $this->requestedTypes);
+        // The Mondu order is never confirmed; it is canceled when it is known to cover another amount.
+        $this->assertNotContains(RequestFactory::CONFIRM_ORDER, $this->requestedTypes);
+        if (!$monduOrderIsCanceled) {
+            $this->assertSame([RequestFactory::TRANSACTION_CONFIRM_METHOD], $this->requestedTypes);
+            return;
+        }
+        $this->assertSame(
+            [RequestFactory::TRANSACTION_CONFIRM_METHOD, RequestFactory::CANCEL],
+            $this->requestedTypes
+        );
+        $this->assertSame(self::MONDU_ID, $this->cancelParams['orderUid']);
+        $this->assertStringContainsString(
+            sprintf('The shop order total was %s %s', number_format($grandTotal, 2, '.', ''), $currency),
+            $this->cancelParams['cancelation_notes']
+        );
+        $this->assertStringContainsString('the approved amount 65.00 EUR', $this->cancelParams['cancelation_notes']);
+    }
+
+    public function testOrderIsRefusedWhenCancelingTheMonduOrderFails(): void
+    {
+        $order = $this->createOrder(731.00, 'EUR');
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('Your cart has changed');
+
+        $this->createOrderObserver(['real_price_cents' => 6500, 'currency' => 'EUR'], true)
+            ->execute($this->observerFor($order));
     }
 
     public function testOrderMatchingTheMonduOrderIsConfirmed(): void
@@ -112,9 +147,10 @@ class OrderAmountCheckTest extends TestCase
 
     /**
      * @param array $monduAmount
+     * @param bool $cancelFails
      * @return CreateOrder
      */
-    private function createOrderObserver(array $monduAmount): CreateOrder
+    private function createOrderObserver(array $monduAmount, bool $cancelFails = false): CreateOrder
     {
         $logHelper = $this->createMock(MonduLogHelper::class);
 
@@ -132,7 +168,7 @@ class OrderAmountCheckTest extends TestCase
             $logHelper,
             $this->createMock(MonduTransactionItem::class),
             $this->createMock(OrderHelper::class),
-            $this->createRequestFactory($monduAmount),
+            $this->createRequestFactory($monduAmount, $cancelFails),
             $this->createMock(OrderRepositoryInterface::class),
             $orderUuidContext,
             new AdminOrder($appState),
@@ -142,14 +178,28 @@ class OrderAmountCheckTest extends TestCase
 
     /**
      * @param array $monduAmount
+     * @param bool $cancelFails
      * @return RequestFactory
      */
-    private function createRequestFactory(array $monduAmount): RequestFactory
+    private function createRequestFactory(array $monduAmount, bool $cancelFails = false): RequestFactory
     {
         $factory = $this->createMock(RequestFactory::class);
         $factory->method('create')->willReturnCallback(
-            function (string $type) use ($monduAmount) {
+            function (string $type) use ($monduAmount, $cancelFails) {
                 $this->requestedTypes[] = $type;
+
+                if ($type === RequestFactory::CANCEL) {
+                    $request = $this->createMock(MonduRequestInterface::class);
+                    $request->method('process')->willReturnCallback(function (array $params) use ($cancelFails) {
+                        $this->cancelParams = $params;
+                        if ($cancelFails) {
+                            throw new \Exception('Mondu is not reachable');
+                        }
+                        return ['order' => ['uuid' => self::MONDU_ID, 'state' => 'canceled']];
+                    });
+
+                    return $request;
+                }
 
                 if ($type === RequestFactory::TRANSACTION_CONFIRM_METHOD) {
                     $request = $this->createMock(Confirm::class);
