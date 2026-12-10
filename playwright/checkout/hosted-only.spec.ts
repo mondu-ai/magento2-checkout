@@ -26,7 +26,8 @@ test('Checkout loads no widget SDK and redirects to hosted checkout', async ({ p
   const monduConfig = await page.evaluate(() => {
     const payment = (window as any).checkoutConfig?.payment ?? {}
     return Object.keys(payment)
-      .filter((code) => code.startsWith('mondu'))
+      // Only the payment methods: mondu_buyer holds the buyer's limit and is null for a guest.
+      .filter((code) => code.startsWith('mondu') && payment[code]?.monduCheckoutTokenUrl)
       .map((code) => ({ code, sdkUrl: payment[code].sdkUrl }))
   })
   expect(monduConfig.length).toBeGreaterThan(0)
