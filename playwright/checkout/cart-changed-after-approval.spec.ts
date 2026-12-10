@@ -15,8 +15,8 @@ const SUCCESS_PATH = '/mondu/payment_checkout/success'
 
 // The cart stays editable while the buyer is on Mondu's checkout. When it grows after Mondu
 // approved the order, returning to the success URL must not place a Magento order for the
-// larger total, and the Mondu order must stay unconfirmed.
-test('Cart changed after Mondu approved it: no order is placed for the new total', async ({ page }) => {
+// larger total, and the Mondu order is canceled instead of confirmed.
+test('Cart changed after Mondu approved it: no order is placed and the Mondu order is canceled', async ({ page }) => {
   const api = await playwrightRequest.newContext()
   const email = `ac.good.cartchange.${Date.now()}@example.com`
 
@@ -55,10 +55,12 @@ test('Cart changed after Mondu approved it: no order is placed for the new total
   // The quote was not turned into an order: both products are still in the cart.
   await expect(page.locator('#shopping-cart-table tbody.cart.item, #shopping-cart-table .cart.item').first()).toBeVisible()
 
+  // The Mondu order of the refused cart is canceled, never confirmed, with a note for the merchant.
+  await expect.poll(async () => (await getMonduOrder(api, orderUuid!)).state, { timeout: 30_000 }).toBe('canceled')
   const after = await getMonduOrder(api, orderUuid!)
-  expect(after.state).toBe('authorized')
   expect(after.real_price_cents).toBe(approved.real_price_cents)
   expect(after.external_reference_id).toBe(approved.external_reference_id)
+  expect(after.cancelation_notes).toContain('The cart changed after the payment was approved')
 
   await api.dispose()
 })
