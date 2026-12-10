@@ -17,6 +17,7 @@ use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\MonduTransactionItem;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\PaymentMethod as PaymentMethodHelper;
+use Mondu\Mondu\Model\Checkout\MonduOrderAmount;
 use Mondu\Mondu\Model\Checkout\OrderUuidContext;
 use Mondu\Mondu\Model\Request\Factory as RequestFactory;
 
@@ -39,6 +40,7 @@ class CreateOrder extends MonduObserver
      * @param OrderRepositoryInterface $orderRepository
      * @param OrderUuidContext $orderUuidContext
      * @param AdminOrder $adminOrder
+     * @param MonduOrderAmount $monduOrderAmount
      */
     public function __construct(
         ContextHelper $contextHelper,
@@ -52,6 +54,7 @@ class CreateOrder extends MonduObserver
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly OrderUuidContext $orderUuidContext,
         private readonly AdminOrder $adminOrder,
+        private readonly MonduOrderAmount $monduOrderAmount,
     ) {
         parent::__construct($contextHelper, $monduFileLogger, $paymentMethodHelper);
     }
@@ -116,6 +119,12 @@ class CreateOrder extends MonduObserver
 
             $orderData = $orderData['order'];
 
+            // The cart stays editable while the buyer is on Mondu's checkout. An edit has just
+            // been sent to Mondu by handleOrderAdjustment(), so only new orders are compared.
+            if (!$isEditOrder) {
+                $this->assertAmountMatches($order, $orderData);
+            }
+
             $authorizationData = $this->confirmAuthorizedOrder(
                 $orderData,
                 $order->getIncrementId(),
@@ -158,6 +167,38 @@ class CreateOrder extends MonduObserver
     protected function shouldExecute(OrderInterface $order): bool
     {
         return $this->checkOrderPlacedWithMondu($order) || $this->adminOrder->isEdit($order);
+    }
+
+    /**
+     * Refuses to place an order whose total is not the amount Mondu approved.
+     *
+     * Runs before the Mondu order is confirmed, so a refused order stays unconfirmed at Mondu.
+     *
+     * @param OrderInterface $order
+     * @param array $orderData
+     * @throws LocalizedException
+     * @return void
+     */
+    private function assertAmountMatches(OrderInterface $order, array $orderData): void
+    {
+        $mismatch = $this->monduOrderAmount->getMismatch(
+            (float) $order->getBaseGrandTotal(),
+            $order->getBaseCurrencyCode(),
+            $orderData
+        );
+
+        if ($mismatch === null) {
+            return;
+        }
+
+        $this->monduFileLogger->error('CreateOrder: order total differs from the Mondu order', [
+            'orderNumber' => $order->getIncrementId(),
+            'order_uuid' => $orderData['uuid'] ?? null,
+        ] + $mismatch);
+
+        throw new LocalizedException(
+            __('Your cart has changed since the payment was approved. Please place the order again.')
+        );
     }
 
     /**
