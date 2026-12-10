@@ -23,6 +23,7 @@ use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\PaymentMethod;
 use Mondu\Mondu\Model\Checkout\GuestQuote;
+use Mondu\Mondu\Model\Checkout\MonduOrderAmount;
 use Mondu\Mondu\Model\Checkout\OrderUuidContext;
 use Mondu\Mondu\Model\Request\Factory as RequestFactory;
 use Mondu\Mondu\Model\ResourceModel\PendingCheckout;
@@ -85,6 +86,7 @@ class CheckoutRecovery
      * @param PendingCheckout $pendingCheckout
      * @param RequestFactory $requestFactory
      * @param StoreManagerInterface $storeManager
+     * @param MonduOrderAmount $monduOrderAmount
      */
     public function __construct(
         private readonly AppState $appState,
@@ -101,6 +103,7 @@ class CheckoutRecovery
         private readonly PendingCheckout $pendingCheckout,
         private readonly RequestFactory $requestFactory,
         private readonly StoreManagerInterface $storeManager,
+        private readonly MonduOrderAmount $monduOrderAmount,
     ) {
     }
 
@@ -314,14 +317,17 @@ class CheckoutRecovery
         }
 
         $quote->collectTotals();
-        $quoteCents = (int) round((float) $quote->getBaseGrandTotal() * 100);
-        $monduCents = isset($monduOrder['real_price_cents']) ? (int) $monduOrder['real_price_cents'] : null;
+        $mismatch = $this->monduOrderAmount->getMismatch(
+            (float) $quote->getBaseGrandTotal(),
+            $quote->getBaseCurrencyCode(),
+            $monduOrder
+        );
 
-        if ($monduCents !== null && $monduCents !== $quoteCents) {
-            $this->monduFileLogger->error('CheckoutRecovery: quote total differs from the Mondu order', $context + [
-                'quote_cents' => $quoteCents,
-                'mondu_cents' => $monduCents,
-            ]);
+        if ($mismatch !== null) {
+            $this->monduFileLogger->error(
+                'CheckoutRecovery: quote total differs from the Mondu order',
+                $context + $mismatch
+            );
             return null;
         }
 
