@@ -51,7 +51,10 @@ test('Cart changed after Mondu approved it: no order is placed and the Mondu ord
   await page.goto(`${base}${SUCCESS_PATH}?order_uuid=${orderUuid}`)
 
   await expect(page).toHaveURL(/\/checkout\/cart/)
-  await expect(page.locator('.message-error').first()).toBeVisible()
+  // The buyer is told why, in the store's language, instead of a generic error.
+  await expect(page.locator('.message-error').first()).toContainText(
+    /The cart changed after the payment was approved|Der Warenkorb hat sich nach der Zahlungsfreigabe geändert/
+  )
   // The quote was not turned into an order: both products are still in the cart.
   await expect(page.locator('#shopping-cart-table tbody.cart.item, #shopping-cart-table .cart.item').first()).toBeVisible()
 
