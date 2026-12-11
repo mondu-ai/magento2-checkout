@@ -21,6 +21,7 @@ use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\MonduTransactionItem;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\PaymentMethod as PaymentMethodHelper;
+use Mondu\Mondu\Model\Checkout\CartChangedException;
 use Mondu\Mondu\Model\Checkout\MonduOrderAmount;
 use Mondu\Mondu\Model\Checkout\OrderUuidContext;
 use Mondu\Mondu\Model\Request\Confirm;
@@ -91,7 +92,8 @@ class OrderAmountCheckTest extends TestCase
             $this->createOrderObserver($monduAmount)->execute($this->observerFor($order));
             $this->fail('the order was placed for an amount Mondu did not approve');
         } catch (LocalizedException $e) {
-            $this->assertStringContainsString('Your cart has changed', $e->getMessage());
+            $this->assertInstanceOf(CartChangedException::class, $e);
+            $this->assertStringContainsString('The cart changed after the payment was approved', $e->getMessage());
         }
 
         // The Mondu order is never confirmed; it is canceled when it is known to cover another amount.
@@ -116,8 +118,8 @@ class OrderAmountCheckTest extends TestCase
     {
         $order = $this->createOrder(731.00, 'EUR');
 
-        $this->expectException(LocalizedException::class);
-        $this->expectExceptionMessage('Your cart has changed');
+        $this->expectException(CartChangedException::class);
+        $this->expectExceptionMessage('The cart changed after the payment was approved');
 
         $this->createOrderObserver(['real_price_cents' => 6500, 'currency' => 'EUR'], true)
             ->execute($this->observerFor($order));

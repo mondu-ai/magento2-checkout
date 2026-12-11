@@ -17,6 +17,7 @@ use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\MonduTransactionItem;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\PaymentMethod as PaymentMethodHelper;
+use Mondu\Mondu\Model\Checkout\CartChangedException;
 use Mondu\Mondu\Model\Checkout\MonduOrderAmount;
 use Mondu\Mondu\Model\Checkout\OrderUuidContext;
 use Mondu\Mondu\Model\Request\Factory as RequestFactory;
@@ -146,6 +147,9 @@ class CreateOrder extends MonduObserver
                 $this->monduTransactionItem->deleteRecords($transactionId);
                 $this->monduTransactionItem->createTransactionItemsForOrder((int) $transactionId, $order);
             }
+        } catch (CartChangedException $e) {
+            // Its message is for the buyer, see Success.
+            throw $e;
         } catch (Exception $e) {
             $this->monduFileLogger->error('Error in CreateOrder observer', [
                 'orderNumber' => $order->getIncrementId(),
@@ -176,7 +180,7 @@ class CreateOrder extends MonduObserver
      *
      * @param OrderInterface $order
      * @param array $orderData
-     * @throws LocalizedException
+     * @throws CartChangedException
      * @return void
      */
     private function assertAmountMatches(OrderInterface $order, array $orderData): void
@@ -198,8 +202,8 @@ class CreateOrder extends MonduObserver
 
         $this->cancelMismatchedMonduOrder($order, $orderData, $mismatch);
 
-        throw new LocalizedException(
-            __('Your cart has changed since the payment was approved. Please place the order again.')
+        throw new CartChangedException(
+            __('Mondu: The cart changed after the payment was approved. Please try to order again.')
         );
     }
 
