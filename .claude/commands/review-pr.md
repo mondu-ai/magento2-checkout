@@ -61,7 +61,7 @@ For every new or modified PHP class, verify the required XML registration exists
 ### 5. Payment method completeness
 
 If a change affects payment logic, verify:
-- Does it apply to all 5 methods or just the relevant ones? (mondu, mondusepa, monduinstallment, monduinstallmentbyinvoice, mondupaynow)
+- Does it apply to all 6 methods or just the relevant ones? (mondu, mondusepa, monduinstallment, monduinstallmentbyinvoice, mondupaynow, mondubillingstatement)
 - Are `Helpers/PaymentMethod::PAYMENTS` and `MAPPING` still accurate?
 - Are `etc/config.xml` defaults consistent across methods?
 - Does the frontend renderer in `view/frontend/web/js/view/payment/mondu.js` need updates?

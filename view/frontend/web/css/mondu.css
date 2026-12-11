@@ -21,6 +21,7 @@ label[for="monduinstallment"],
 label[for="monduinstallmentbyinvoice"] {
                                                       background-image: url("../images/en/installments_white_rectangle.png"); }
 label[for="mondupaynow"]                            { background-image: url("../images/en/instant_pay_white_rectangle.png"); }
+label[for="mondubillingstatement"]                  { background-image: url("../images/en/pay_on_account_white_rectangle.png"); }
 
 /********************************************
  * 3. German overrides
