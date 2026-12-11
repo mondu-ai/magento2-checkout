@@ -107,7 +107,7 @@ The Magento order is normally placed when the buyer's browser returns to `mondu/
 | `etc/config.xml` | Default payment settings for all 5 methods |
 | `etc/di.xml` | Dependency injection, plugins, logger config |
 | `etc/events.xml` | Core event listeners |
-| `etc/db_schema.xml` | Database tables: `mondu_transactions`, `mondu_transaction_items`, `mondu_pending_checkouts` |
+| `etc/db_schema.xml` | Database tables: `mondu_transactions`, `mondu_transaction_items`, `mondu_pending_checkouts`, `mondu_buyers` |
 | `etc/adminhtml/system.xml` | Admin settings (API key, titles, descriptions) |
 
 ## API Endpoints
@@ -117,9 +117,10 @@ The Magento order is normally placed when the buyer's browser returns to `mondu/
 
 ## Database
 
-Three custom tables:
+Four custom tables:
 - `mondu_transactions` - Stores order references (reference_id, order_id, mondu_state, payment_method)
 - `mondu_transaction_items` - Maps products to transactions
 - `mondu_pending_checkouts` - Links a Mondu order uuid to its quote until the Magento order is placed
+- `mondu_buyers` - Buyer onboarding per customer and website: state, Mondu buyer uuid, purchasing limit
 
 Extended `sales_order` table with `mondu_reference_id` column.

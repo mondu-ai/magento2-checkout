@@ -158,6 +158,37 @@ class UrlBuilder
     }
 
     /**
+     * Returns the buyer hosted onboarding URL.
+     *
+     * @return string
+     */
+    public function getBuyerHostedOnboardingUrl(): string
+    {
+        return $this->build('buyers/hosted_onboarding');
+    }
+
+    /**
+     * Returns the trade account URL.
+     *
+     * @return string
+     */
+    public function getTradeAccountUrl(): string
+    {
+        return $this->build('trade_account');
+    }
+
+    /**
+     * Returns the buyer purchasing limit URL.
+     *
+     * @param string $buyerUuid
+     * @return string
+     */
+    public function getBuyerPurchasingLimitUrl(string $buyerUuid): string
+    {
+        return $this->build("buyers/{$buyerUuid}/purchasing_limit");
+    }
+
+    /**
      * Returns the API URL for creating an async order.
      *
      * @return string

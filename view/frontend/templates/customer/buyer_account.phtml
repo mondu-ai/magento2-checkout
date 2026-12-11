@@ -1,0 +1,201 @@
+<?php
+/**
+ * @var \Mondu\Mondu\Block\Customer\BuyerAccount $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
+ */
+
+$buyerState = $block->getBuyerState();
+$buyerData = $block->getBuyerData();
+$applyUrl = $block->getApplyUrl();
+$gdprUrl = $block->getGdprUrl();
+$logoUrl = $block->getViewFileUrl('Mondu_Mondu::images/mondu_logo.svg');
+?>
+
+<div class="mondu-buyer-account" id="mondu-account">
+    <div class="block-title mondu-buyer-title">
+        <strong><?= $escaper->escapeHtml(__('Mondu Account')) ?></strong>
+    </div>
+    <?php if ($block->isBannerVisible()): ?>
+        <?= /* @noEscape */ $block->fetchView($block->getTemplateFile('Mondu_Mondu::customer/dta_banner.phtml')) ?>
+
+    <?php elseif ($block->canApply()): ?>
+        <div class="mondu-buyer-apply">
+            <div class="mondu-buyer-logo">
+                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
+            </div>
+            <h2><?= $escaper->escapeHtml(__('Apply for a Mondu Account')) ?></h2>
+            <p><?= $escaper->escapeHtml(__(
+                'Apply for a Mondu account to use flexible B2B payment methods at checkout.'
+            )) ?></p>
+
+            <div class="mondu-gdpr-notice">
+                <p>
+                    <?= /* @noEscape */ __(
+                        'Information on the processing of your personal data by Mondu GmbH can be found <a href="%1" target="_blank" rel="noopener">here</a>.', // phpcs:ignore Generic.Files.LineLength.TooLong
+                        $escaper->escapeUrl($gdprUrl)
+                    ) ?>
+                </p>
+            </div>
+
+            <div class="mondu-consent-field">
+                <input type="checkbox" id="mondu-gdpr-consent" name="gdpr_consent" value="1"/>
+                <label for="mondu-gdpr-consent">
+                    <?= $escaper->escapeHtml(__(
+                        'I consent to the processing of my personal data by Mondu GmbH'
+                    )) ?>
+                </label>
+            </div>
+
+            <button type="button"
+                    class="action primary btn btn-primary mondu-apply-btn"
+                    id="mondu-apply-button"
+                    data-apply-url="<?= $escaper->escapeUrl($applyUrl) ?>">
+                <span><?= $escaper->escapeHtml(__('Apply Now')) ?></span>
+            </button>
+        </div>
+
+    <?php elseif ($buyerState === 'declined'): ?>
+        <div class="mondu-buyer-declined">
+            <div class="mondu-buyer-logo">
+                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
+            </div>
+            <h2><?= $escaper->escapeHtml(__('Mondu Account')) ?></h2>
+            <div class="message warning">
+                <span><?= $escaper->escapeHtml(__('Your application was declined.')) ?></span>
+            </div>
+        </div>
+
+    <?php elseif ($buyerState === 'pending'): ?>
+        <div class="mondu-buyer-pending">
+            <div class="mondu-buyer-logo">
+                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
+            </div>
+            <h2><?= $escaper->escapeHtml(__('Application Under Review')) ?></h2>
+            <div class="mondu-status-badge pending">
+                <?= $escaper->escapeHtml(__('Pending')) ?>
+            </div>
+            <p><?= $escaper->escapeHtml(__(
+                'Your application is being reviewed. This typically takes up to 48 hours. You will be notified once a decision is made.' // phpcs:ignore Generic.Files.LineLength.TooLong
+            )) ?></p>
+        </div>
+
+    <?php elseif ($buyerState === 'accepted'): ?>
+        <div class="mondu-buyer-approved">
+            <div class="mondu-buyer-header">
+                <div class="mondu-buyer-logo">
+                    <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
+                </div>
+                <div class="mondu-status-badge approved">
+                    <?= $escaper->escapeHtml(__('Approved')) ?>
+                </div>
+            </div>
+
+            <?php if (!empty($buyerData['company_name'])): ?>
+                <p class="mondu-company-name"><?= $escaper->escapeHtml($buyerData['company_name']) ?></p>
+            <?php endif; ?>
+
+            <div class="mondu-purchasing-limit">
+                <h3><?= $escaper->escapeHtml(__('Purchasing Limit')) ?></h3>
+                <div class="mondu-limit-grid">
+                    <div class="mondu-limit-item">
+                        <span class="label"><?= $escaper->escapeHtml(__('Total Limit')) ?></span>
+                        <?php $amount = $block->formatCents($buyerData['purchasing_limit_cents'] ?? null); ?>
+                        <span class="value"><?= $escaper->escapeHtml($amount) ?></span>
+                    </div>
+                    <div class="mondu-limit-item">
+                        <span class="label"><?= $escaper->escapeHtml(__('Outstanding Balance')) ?></span>
+                        <?php $amount = $block->formatCents($buyerData['balance_cents'] ?? null); ?>
+                        <span class="value"><?= $escaper->escapeHtml($amount) ?></span>
+                    </div>
+                    <div class="mondu-limit-item highlight">
+                        <span class="label"><?= $escaper->escapeHtml(__('Available for Purchases')) ?></span>
+                        <?php $amount = $block->formatCents($buyerData['max_purchase_value_cents'] ?? null); ?>
+                        <span class="value"><?= $escaper->escapeHtml($amount) ?></span>
+                    </div>
+                </div>
+            </div>
+
+            <?php $eligibleTerms = $block->getEligibleTerms(); ?>
+            <?php if (!empty($eligibleTerms)): ?>
+                <div class="mondu-eligible-terms">
+                    <h3><?= $escaper->escapeHtml(__('Eligible Payment Methods')) ?></h3>
+                    <table class="data table">
+                        <thead>
+                            <tr>
+                                <th><?= $escaper->escapeHtml(__('Payment Method')) ?></th>
+                                <th><?= $escaper->escapeHtml(__('Net Terms (days)')) ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($eligibleTerms as $term): ?>
+                                <tr>
+                                    <?php $method = (string) ($term['payment_method'] ?? ''); ?>
+                                    <?php $methodName = ucfirst(str_replace('_', ' ', $method)); ?>
+                                    <td><?= $escaper->escapeHtml($methodName) ?></td>
+                                    <td><?= $escaper->escapeHtml(implode(', ', $term['net_terms'] ?? [])) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+
+            <?php $lastUpdated = $block->getLastUpdated(); ?>
+            <?php if ($lastUpdated): ?>
+                <p class="mondu-last-updated">
+                    <?= $escaper->escapeHtml(__('Last updated: %1', $lastUpdated)) ?>
+                </p>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
+<?php
+// Plain script without RequireJS, so the page works on Luma and Hyvä storefronts alike.
+$consentMessage = $escaper->escapeJs(__('Please accept the data processing consent before applying.'));
+$errorMessage = $escaper->escapeJs(__('An error occurred while processing your application. Please try again.'));
+$scriptString = <<<JS
+(function () {
+    var button = document.getElementById('mondu-apply-button');
+    if (!button) {
+        return;
+    }
+    button.addEventListener('click', function (event) {
+        event.preventDefault();
+        var consent = document.getElementById('mondu-gdpr-consent');
+        if (!consent || !consent.checked) {
+            alert('{$consentMessage}');
+            return;
+        }
+        button.disabled = true;
+        button.classList.add('disabled');
+        var enable = function (message) {
+            button.disabled = false;
+            button.classList.remove('disabled');
+            alert(message || '{$errorMessage}');
+        };
+        fetch(button.getAttribute('data-apply-url'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: 'gdpr_consent=1'
+        }).then(function (response) {
+            return response.json();
+        }).then(function (data) {
+            if (data.success && data.hosted_page_url) {
+                window.location.href = data.hosted_page_url;
+            } else {
+                enable(data.message);
+            }
+        }).catch(function () {
+            enable();
+        });
+    });
+})();
+JS;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $scriptString, false) ?>

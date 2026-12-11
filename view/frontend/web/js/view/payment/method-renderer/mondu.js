@@ -53,6 +53,30 @@ define([
             return this;
         },
 
+        getBuyerPurchasingLimitFormatted: function () {
+            var buyerData = window.checkoutConfig.payment.mondu_buyer;
+            // Pay Now is collected from the bank account right away, the purchasing limit does not apply.
+            if (this.getCode() === 'mondupaynow') {
+                return '';
+            }
+            return buyerData && buyerData.is_onboarded && buyerData.max_purchase_value_formatted
+                ? buyerData.max_purchase_value_formatted
+                : '';
+        },
+
+        // The available limit is smaller than the order total, so Mondu will likely decline the order.
+        isLimitInsufficient: function () {
+            var buyerData = window.checkoutConfig.payment.mondu_buyer,
+                totals = quote.totals(),
+                limitCents = buyerData && buyerData.is_onboarded ? buyerData.max_purchase_value_cents : null;
+
+            if (limitCents === null || limitCents === undefined || !totals) {
+                return false;
+            }
+
+            return parseFloat(totals.grand_total) * 100 > parseInt(limitCents, 10);
+        },
+
         getData: function () {
             var data = {
                 method: this.item.method,
