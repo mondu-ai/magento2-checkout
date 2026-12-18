@@ -24,6 +24,7 @@ class ConfigProvider implements ConfigProviderInterface
     public const INSTALLMENT_CODE = 'monduinstallment';
     public const INSTALLMENT_BY_INVOICE_CODE = 'monduinstallmentbyinvoice';
     public const PAY_NOW_CODE = 'mondupaynow';
+    public const BILLING_STATEMENT_CODE = 'mondubillingstatement';
 
     public const API_URL = 'https://api.mondu.ai/api/v1';
     public const SANDBOX_API_URL = 'https://api.demo.mondu.ai/api/v1';
@@ -220,6 +221,11 @@ class ConfigProvider implements ConfigProviderInterface
                 'payment/mondupaynow/active',
                 ScopeInterface::SCOPE_STORE,
                 $this->contextCode
+            ) ||
+            $this->scopeConfig->isSetFlag(
+                'payment/mondubillingstatement/active',
+                ScopeInterface::SCOPE_STORE,
+                $this->contextCode
             );
     }
 
@@ -387,6 +393,10 @@ class ConfigProvider implements ConfigProviderInterface
             ? __($descriptionConfigMonduinstallmentByInvoice) : '';
         $descriptionMonduPayNow = $descriptionConfigMonduPayNow
             ? __($descriptionConfigMonduPayNow) : '';
+        $descriptionConfigBillingStatement = $this->scopeConfig
+            ->getValue('payment/mondubillingstatement/description', ScopeInterface::SCOPE_STORE);
+        $descriptionBillingStatement = $descriptionConfigBillingStatement
+            ? __($descriptionConfigBillingStatement) : '';
 
         return [
             'payment' => [
@@ -417,6 +427,12 @@ class ConfigProvider implements ConfigProviderInterface
                     'description' => $descriptionMonduPayNow,
                     'title' => __($this->scopeConfig
                                       ->getValue('payment/mondupaynow/title', ScopeInterface::SCOPE_STORE)),
+                ],
+                self::BILLING_STATEMENT_CODE => [
+                    'monduCheckoutTokenUrl' => $this->urlBuilder->getUrl('mondu/payment_checkout/token'),
+                    'description' => $descriptionBillingStatement,
+                    'title' => __($this->scopeConfig
+                                      ->getValue('payment/mondubillingstatement/title', ScopeInterface::SCOPE_STORE)),
                 ],
             ],
         ];
@@ -476,6 +492,7 @@ class ConfigProvider implements ConfigProviderInterface
         $this->writer->save('payment/monduinstallment/order_status', $status);
         $this->writer->save('payment/monduinstallmentbyinvoice/order_status', $status);
         $this->writer->save('payment/mondupaynow/order_status', $status);
+        $this->writer->save('payment/mondubillingstatement/order_status', $status);
     }
 
     /**

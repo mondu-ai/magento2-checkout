@@ -16,8 +16,10 @@ class PaymentMethod
     public const INSTALLMENT = 'installment';
     public const INSTALLMENT_BY_INVOICE = 'installment_by_invoice';
     public const PAY_NOW = 'pay_now';
+    public const BILLING_STATEMENT = 'billing_statement';
 
-    public const PAYMENTS = ['mondu', 'mondusepa', 'monduinstallment', 'monduinstallmentbyinvoice', 'mondupaynow'];
+    public const PAYMENTS = ['mondu', 'mondusepa', 'monduinstallment', 'monduinstallmentbyinvoice', 'mondupaynow',
+        'mondubillingstatement'];
 
     public const LABELS = [
         'mondu' => 'Rechnungskauf',
@@ -25,6 +27,7 @@ class PaymentMethod
         'monduinstallment' => 'Installment',
         'monduinstallmentbyinvoice' => 'Installment By Invoice',
         'mondupaynow' => 'Pay Now',
+        'mondubillingstatement' => 'Pay on account',
     ];
 
     public const MAPPING = [
@@ -33,6 +36,7 @@ class PaymentMethod
         self::INSTALLMENT => 'monduinstallment',
         self::INSTALLMENT_BY_INVOICE => 'monduinstallmentbyinvoice',
         self::PAY_NOW => 'mondupaynow',
+        self::BILLING_STATEMENT => 'mondubillingstatement',
     ];
     private const CACHE_KEY_PREFIX = 'mondu_payment_methods_';
     private const CACHE_LIFETIME = 3600;

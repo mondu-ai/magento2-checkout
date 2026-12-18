@@ -10,6 +10,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Mondu\Mondu\Helpers\Log as MonduLogger;
 use Mondu\Mondu\Model\Payment\Mondu as MonduPayment;
+use Mondu\Mondu\Model\Payment\MonduBillingStatement;
 use Mondu\Mondu\Model\Payment\MonduPayNow;
 use Mondu\Mondu\Model\Payment\MonduSepa;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
@@ -113,6 +114,7 @@ class Template
                 $invoiceDetails .= __('Before the amount is debited from your account, you will receive notice of the direct debit. Kindly make sure you have sufficient funds in your account.') . '<br/>';
                 break;
             case MonduPayNow::PAYMENT_METHOD_MONDU_CODE:
+            case MonduBillingStatement::PAYMENT_METHOD_MONDU_CODE:
                 $invoiceDetails = __('This invoice was created in accordance with the general terms and conditions of <strong>%1</strong> and <strong>Mondu GmbH</strong> for the purchase on account payment model.', $invoiceData['merchant_company_name']) . '<br/>';
                 break;
             default:

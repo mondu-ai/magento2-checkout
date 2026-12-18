@@ -144,7 +144,7 @@ When planning a feature or reviewing architecture:
 2. **DI registration** — Every new class with dependencies needs correct wiring. New interfaces need `<preference>`. New plugins need `<plugin>` declaration.
 3. **Config integration** — New settings need: `system.xml` field → `config.xml` default → `ConfigProvider` reader method. Scope flags must match business logic.
 4. **Schema evolution** — Is `db_schema.xml` change needed? Whitelist regenerated? Data patch for existing data?
-5. **Payment method impact** — Does the change affect all 5 methods or just one? Are `PaymentMethod::PAYMENTS` and `MAPPING` still accurate?
+5. **Payment method impact** — Does the change affect all 6 methods or just one? Are `PaymentMethod::PAYMENTS` and `MAPPING` still accurate?
 6. **Multistore** — Will this work with different configs per store/website? Is `ContextHelper` used?
 7. **API integration** — New Mondu API call → new Factory constant + handler class extending `CommonRequest`?
 8. **Error reporting** — Does `ErrorEvents` handler capture failures? Is `MonduFileLogger` used for debugging?

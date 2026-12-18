@@ -9,6 +9,8 @@ use Magento\Framework\HTTP\Client\Curl;
 use Magento\Framework\Locale\Resolver;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order\Address;
+use Magento\Store\Model\StoreManagerInterface;
+use Mondu\Mondu\Helpers\BuyerStatus;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\Request\UrlBuilder;
@@ -42,6 +44,7 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
         'monduinstallment'           => 'installment',
         'monduinstallmentbyinvoice'  => 'installment_by_invoice',
         'mondupaynow'               => 'pay_now',
+        'mondubillingstatement'     => 'billing_statement',
     ];
 
     /**
@@ -51,6 +54,8 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
      * @param OrderHelper $orderHelper
      * @param Resolver $localeResolver
      * @param UrlBuilder $urlBuilder
+     * @param BuyerStatus $buyerStatus
+     * @param StoreManagerInterface $storeManager
      */
     public function __construct(
         Curl $curl,
@@ -59,6 +64,8 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
         private readonly OrderHelper $orderHelper,
         private readonly Resolver $localeResolver,
         private readonly UrlBuilder $urlBuilder,
+        private readonly BuyerStatus $buyerStatus,
+        private readonly StoreManagerInterface $storeManager,
     ) {
         $this->curl = $curl;
     }
@@ -487,6 +494,10 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
 
         if ($customerId) {
             $params['external_reference_id'] = (string) $customerId;
+            $buyerUuid = $this->getAcceptedBuyerUuid($order);
+            if ($buyerUuid !== null) {
+                $params['uuid'] = $buyerUuid;
+            }
         }
 
         if ($billing) {
@@ -499,6 +510,30 @@ class CreateAsyncOrder extends CommonRequest implements RequestInterface
         $this->applyBuyerPaymentFields($order, $params);
 
         return $params;
+    }
+
+    /**
+     * The Mondu buyer of an approved customer, as the storefront checkout sends it.
+     *
+     * Pay on account (billing_statement) is refused by Mondu without it.
+     *
+     * @param OrderInterface $order
+     * @return string|null
+     */
+    private function getAcceptedBuyerUuid(OrderInterface $order): ?string
+    {
+        try {
+            $websiteId = (int) $this->storeManager->getStore($order->getStoreId())->getWebsiteId();
+
+            return $this->buyerStatus->getAcceptedBuyerUuidForCustomer((int) $order->getCustomerId(), $websiteId);
+        } catch (\Throwable $e) {
+            $this->monduFileLogger->warning('Could not get the buyer UUID for the admin order', [
+                'customer_id' => $order->getCustomerId(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 
     /**
