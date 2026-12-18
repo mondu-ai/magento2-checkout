@@ -21,9 +21,11 @@ $logoUrl = $block->getViewFileUrl('Mondu_Mondu::images/mondu_logo.svg');
 
     <?php elseif ($block->canApply()): ?>
         <div class="mondu-buyer-apply">
-            <div class="mondu-buyer-logo">
-                <img src="<?= $escaper->escapeUrl($logoUrl) ?>" alt="Mondu" width="102" height="42"/>
-            </div>
+            <?php $welcomeUrl = $block->getViewFileUrl('Mondu_Mondu::images/onboarding_welcome.png'); ?>
+            <img class="mondu-buyer-welcome"
+                 src="<?= $escaper->escapeUrl($welcomeUrl) ?>"
+                 alt="<?= $escaper->escapeHtmlAttr(__('Welcome to Buy Now Pay Later with Mondu')) ?>"
+                 width="2400" height="1032"/>
             <h2><?= $escaper->escapeHtml(__('Apply for a Mondu Account')) ?></h2>
             <p><?= $escaper->escapeHtml(__(
                 'Apply for a Mondu account to use flexible B2B payment methods at checkout.'
