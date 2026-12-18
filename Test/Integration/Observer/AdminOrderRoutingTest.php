@@ -23,6 +23,7 @@ use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\MonduTransactionItem;
 use Mondu\Mondu\Helpers\OrderHelper;
 use Mondu\Mondu\Helpers\PaymentMethod as PaymentMethodHelper;
+use Mondu\Mondu\Model\Checkout\MonduOrderAmount;
 use Mondu\Mondu\Model\Checkout\OrderUuidContext;
 use Mondu\Mondu\Model\Request\Confirm;
 use Mondu\Mondu\Model\Request\Factory as RequestFactory;
@@ -170,7 +171,8 @@ class AdminOrderRoutingTest extends TestCase
             $this->createRequestFactory(),
             $this->createMock(OrderRepositoryInterface::class),
             $this->createMock(OrderUuidContext::class),
-            $this->adminOrder()
+            $this->adminOrder(),
+            new MonduOrderAmount()
         );
     }
 

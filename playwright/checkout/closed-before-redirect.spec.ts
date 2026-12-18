@@ -1,62 +1,17 @@
-import { test, expect, request as playwrightRequest, Page, APIRequestContext, Route } from '@playwright/test'
+import { test, expect, request as playwrightRequest, Page, APIRequestContext } from '@playwright/test'
 import {
   addProductToCart,
   proceedToCheckout,
   fillShippingAddress,
   selectPaymentMethod,
   placeOrder,
-  payOnHostedCheckout,
   defaultCustomer,
+  onSuccessRedirect,
+  payOnHostedCheckoutSteps,
 } from '../helpers/checkout'
 import { sendWebhook, buildOrderAuthorizedPayload } from '../helpers/webhook'
 import { getMonduOrder } from '../helpers/api'
 import { loginToAdmin, navigateToOrders } from '../helpers/admin'
-
-const SUCCESS_PATH = '/mondu/payment_checkout/success'
-
-// Calls the handler with the Mondu order uuid when the buyer's browser is about to return to the
-// shop's success URL. Mondu reaches it through a 302, which page.route() does not see on its own,
-// so navigations are fetched without following redirects. Returning false drops the navigation.
-async function onSuccessRedirect(page: Page, handler: (orderUuid: string) => Promise<boolean>) {
-  await page.route('**/*', async (route: Route) => {
-    const request = route.request()
-    if (!request.isNavigationRequest() || request.frame() !== page.mainFrame()) {
-      return route.continue()
-    }
-
-    let target = request.url()
-    let response = null
-    if (!target.includes(SUCCESS_PATH)) {
-      response = await route.fetch({ maxRedirects: 0 })
-      target = response.headers()['location'] ?? ''
-    }
-
-    if (target.includes(SUCCESS_PATH)) {
-      const orderUuid = new URL(target, request.url()).searchParams.get('order_uuid')
-      if (orderUuid && !(await handler(orderUuid))) {
-        return route.abort()
-      }
-    }
-
-    return response ? route.fulfill({ response }) : route.continue()
-  })
-}
-
-// Clicks through the hosted checkout until it pays: depending on the merchant it shows a payment
-// terms step ("Weiter") before the pay button is enabled.
-async function payOnHostedCheckoutSteps(page: Page): Promise<void> {
-  await payOnHostedCheckout(page)
-  const next = page.getByRole('button', { name: /^(weiter|continue|next)$/i }).first()
-  const pay = page.getByRole('button', { name: /zahlen mit|pay with/i }).first()
-  for (let step = 0; step < 10 && !page.isClosed() && page.url().includes('mondu.ai'); step++) {
-    if (await next.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true, () => false)) {
-      await next.click()
-    } else if (await pay.isEnabled().catch(() => false)) {
-      await pay.click()
-      return
-    }
-  }
-}
 
 async function startHostedCheckout(page: Page, email: string): Promise<void> {
   await addProductToCart(page)

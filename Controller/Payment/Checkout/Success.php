@@ -9,6 +9,7 @@ use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NotFoundException;
+use Mondu\Mondu\Model\Checkout\CartChangedException;
 
 class Success extends AbstractSuccessController
 {
@@ -67,6 +68,10 @@ class Success extends AbstractSuccessController
                 }
             }
             return $this->redirect('checkout/onepage/success/');
+        } catch (CartChangedException $e) {
+            // Tells the buyer why there is no order, instead of the generic message below.
+            $this->messageManager->addErrorMessage($e->getMessage());
+            return $this->redirect('checkout/cart');
         } catch (LocalizedException $e) {
             return $this->processException($e, 'Mondu: An error occurred while trying to confirm the order');
         } catch (Exception $e) {

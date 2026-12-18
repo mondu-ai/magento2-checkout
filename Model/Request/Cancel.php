@@ -26,6 +26,9 @@ class Cancel extends CommonRequest implements RequestInterface
     /**
      * Sends a cancellation request to Mondu for the order.
      *
+     * Takes the Mondu order uuid as "orderUid" and an optional "cancelation_notes",
+     * which Mondu shows with the canceled order.
+     *
      * @param array $params
      * @return mixed
      */
@@ -33,8 +36,12 @@ class Cancel extends CommonRequest implements RequestInterface
     {
         $url = $this->urlBuilder->getOrderCancelUrl($params['orderUid']);
 
-        unset($params['orderUid']);
-        $resultJson = $this->sendRequestWithParams('post', $url, json_encode([]));
+        $body = [];
+        if (!empty($params['cancelation_notes'])) {
+            $body['cancelation_notes'] = (string) $params['cancelation_notes'];
+        }
+
+        $resultJson = $this->sendRequestWithParams('post', $url, json_encode($body));
 
         if ($resultJson) {
             $result = json_decode($resultJson, true);

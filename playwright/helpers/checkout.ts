@@ -1,4 +1,4 @@
-import { expect, Page, Request } from '@playwright/test'
+import { expect, Page, Request, Route } from '@playwright/test'
 
 const PRODUCT_URL = process.env.MAGENTO_PRODUCT_URL || ''
 
@@ -281,4 +281,50 @@ export async function getOrderIncrementId(page: Page): Promise<string> {
     throw new Error(`Could not read the order number from the success page: ${text.slice(0, 200)}`)
   }
   return match[0]
+}
+
+const SUCCESS_PATH = '/mondu/payment_checkout/success'
+
+// Calls the handler with the Mondu order uuid when the buyer's browser is about to return to the
+// shop's success URL. Mondu reaches it through a 302, which page.route() does not see on its own,
+// so navigations are fetched without following redirects. Returning false drops the navigation.
+export async function onSuccessRedirect(page: Page, handler: (orderUuid: string) => Promise<boolean>) {
+  await page.route('**/*', async (route: Route) => {
+    const request = route.request()
+    if (!request.isNavigationRequest() || request.frame() !== page.mainFrame()) {
+      return route.continue()
+    }
+
+    let target = request.url()
+    let response = null
+    if (!target.includes(SUCCESS_PATH)) {
+      response = await route.fetch({ maxRedirects: 0 })
+      target = response.headers()['location'] ?? ''
+    }
+
+    if (target.includes(SUCCESS_PATH)) {
+      const orderUuid = new URL(target, request.url()).searchParams.get('order_uuid')
+      if (orderUuid && !(await handler(orderUuid))) {
+        return route.abort()
+      }
+    }
+
+    return response ? route.fulfill({ response }) : route.continue()
+  })
+}
+
+// Clicks through the hosted checkout until it pays: depending on the merchant it shows a payment
+// terms step ("Weiter") before the pay button is enabled.
+export async function payOnHostedCheckoutSteps(page: Page): Promise<void> {
+  await payOnHostedCheckout(page)
+  const next = page.getByRole('button', { name: /^(weiter|continue|next)$/i }).first()
+  const pay = page.getByRole('button', { name: /zahlen mit|pay with/i }).first()
+  for (let step = 0; step < 10 && !page.isClosed() && page.url().includes('mondu.ai'); step++) {
+    if (await next.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true, () => false)) {
+      await next.click()
+    } else if (await pay.isEnabled().catch(() => false)) {
+      await pay.click()
+      return
+    }
+  }
 }

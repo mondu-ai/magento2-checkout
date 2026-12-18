@@ -20,6 +20,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Mondu\Mondu\Helpers\BuyerStatus;
 use Mondu\Mondu\Helpers\Log as MonduLogHelper;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\OrderHelper;
@@ -41,6 +42,16 @@ class Index implements ActionInterface
     ];
 
     /**
+     * Buyer topics and the onboarding state each one sets; buyer/limit_updated sets no state.
+     */
+    private const BUYER_STATE_TOPICS = [
+        'buyer/accepted' => BuyerStatus::STATE_ACCEPTED,
+        'buyer/pending' => BuyerStatus::STATE_PENDING,
+        'buyer/declined' => BuyerStatus::STATE_DECLINED,
+    ];
+    private const BUYER_LIMIT_TOPIC = 'buyer/limit_updated';
+
+    /**
      * @param ConfigProvider $monduConfig
      * @param JsonFactory $resultJson
      * @param MonduLogHelper $monduLogHelper
@@ -56,6 +67,7 @@ class Index implements ActionInterface
      * @param EncryptorInterface $encryptor
      * @param PaymentMethod $paymentMethod
      * @param CheckoutRecovery $checkoutRecovery
+     * @param BuyerStatus $buyerStatusHelper
      */
     public function __construct(
         private readonly ConfigProvider $monduConfig,
@@ -73,6 +85,7 @@ class Index implements ActionInterface
         private readonly EncryptorInterface $encryptor,
         private readonly PaymentMethod $paymentMethod,
         private readonly CheckoutRecovery $checkoutRecovery,
+        private readonly BuyerStatus $buyerStatusHelper,
     ) {
     }
 
@@ -95,6 +108,24 @@ class Index implements ActionInterface
             ]);
 
             $topic = $params['topic'] ?? '';
+
+            if (isset(self::BUYER_STATE_TOPICS[$topic]) || $topic === self::BUYER_LIMIT_TOPIC) {
+                $signatureResult = $this->validateBuyerWebhookSignature($content, $headers);
+
+                if ($signatureResult === null) {
+                    $this->monduFileLogger->info('Webhook signature not matched for any website, ignoring request');
+                    return $this->resultJson->create()
+                        ->setHttpResponseCode(200)
+                        ->setData(['message' => 'ok', 'error' => 0]);
+                }
+
+                [$storeId, $websiteIds] = $signatureResult;
+                [$resBody, $resStatus] = $topic === self::BUYER_LIMIT_TOPIC
+                    ? $this->handleBuyerLimitUpdated($params, $websiteIds)
+                    : $this->handleBuyerStateChanged($params, self::BUYER_STATE_TOPICS[$topic], $storeId, $websiteIds);
+
+                return $this->resultJson->create()->setHttpResponseCode($resStatus)->setData($resBody);
+            }
 
             $validationResult = $this->validateWebhookSignatureAndFindOrder($content, $headers, $params);
 
@@ -728,6 +759,198 @@ class Index implements ActionInterface
         }
 
         return hash_equals(hash_hmac('sha256', $content, $webhookSecret), $receivedSignature);
+    }
+
+    /**
+     * Validates the signature of a buyer webhook, which refers to no order.
+     *
+     * Every website is tried. All websites whose secret signed the request use the Mondu account that sent it,
+     * so only their buyer records are changed.
+     *
+     * @param string $content
+     * @param array $headers
+     * @return array|null [int|null storeId of the first matching website, int[] websiteIds] or null if no match
+     */
+    private function validateBuyerWebhookSignature(string $content, array $headers): ?array
+    {
+        $receivedSignature = $headers['x-mondu-signature'] ?? $headers['X-Mondu-Signature'] ?? null;
+
+        if (!$receivedSignature) {
+            $this->monduFileLogger->info('Missing webhook signature header');
+            return null;
+        }
+
+        $storeId = null;
+        $websiteIds = [];
+        foreach ($this->storeManager->getWebsites() as $website) {
+            $websiteId = (int) $website->getId();
+
+            try {
+                if ($this->isSignedByWebsite($content, (string) $receivedSignature, $websiteId)) {
+                    $storeId = $websiteIds === [] ? $this->resolveStoreIdForWebsite(null, $website) : $storeId;
+                    $websiteIds[] = $websiteId;
+                }
+            } catch (Exception $e) {
+                $this->monduFileLogger->warning('Error checking signature for website', [
+                    'website_id' => $websiteId,
+                    'error' => $e->getMessage()
+                ]);
+            }
+        }
+
+        if ($websiteIds !== []) {
+            return [$storeId, $websiteIds];
+        }
+
+        $this->monduFileLogger->info('No matching signature found in any website, ignoring webhook');
+        return null;
+    }
+
+    /**
+     * Handles buyer/accepted, buyer/pending and buyer/declined.
+     *
+     * @param array $params
+     * @param string $state
+     * @param int|null $storeId
+     * @param int[] $websiteIds Websites whose secret signed the webhook
+     * @return array
+     */
+    private function handleBuyerStateChanged(array $params, string $state, ?int $storeId, array $websiteIds): array
+    {
+        [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
+        $companyName = $params['buyer']['company_name'] ?? null;
+        $companyName = is_string($companyName) && $companyName !== '' ? $companyName : null;
+
+        $this->monduFileLogger->info('Processing buyer state webhook', [
+            'topic' => $params['topic'] ?? null,
+            'buyer_uuid' => $buyerUuid,
+            'external_reference_id' => $externalRefId,
+        ]);
+
+        if (!$externalRefId && !$buyerUuid) {
+            $this->monduFileLogger->warning('Buyer webhook has neither external_reference_id nor uuid');
+            return [['message' => 'Missing required fields', 'error' => 1], 400];
+        }
+
+        $updated = $this->buyerStatusHelper->updateBuyerFromWebhook(
+            $externalRefId,
+            $buyerUuid,
+            $state,
+            $companyName,
+            $websiteIds,
+            $this->getRegistrationNumber($params),
+            $this->getRegisteredAddress($params)
+        );
+
+        if ($updated && $state === BuyerStatus::STATE_ACCEPTED && $buyerUuid) {
+            try {
+                $request = $this->requestFactory->create(
+                    RequestFactory::PURCHASING_LIMIT,
+                    $storeId,
+                    $websiteIds[0]
+                );
+                $result = $request->process(['buyer_uuid' => $buyerUuid]);
+                if ($result) {
+                    $this->buyerStatusHelper->updatePurchasingLimit($buyerUuid, $result, $websiteIds);
+                }
+            } catch (Exception $e) {
+                $this->monduFileLogger->warning('Failed to fetch purchasing limit after buyer onboarding', [
+                    'buyer_uuid' => $buyerUuid,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return [['message' => 'ok', 'error' => 0], 200];
+    }
+
+    /**
+     * Reads the registration number of the company from a buyer webhook.
+     *
+     * @param array $params
+     * @return string|null
+     */
+    private function getRegistrationNumber(array $params): ?string
+    {
+        $number = $params['buyer']['registration_number'] ?? null;
+
+        return is_scalar($number) && (string) $number !== '' ? (string) $number : null;
+    }
+
+    /**
+     * Reads the registered address of the company from a buyer webhook, only the fields shown in the admin.
+     *
+     * @param array $params
+     * @return array|null
+     */
+    private function getRegisteredAddress(array $params): ?array
+    {
+        $address = $params['buyer']['registered_address'] ?? null;
+        if (!is_array($address)) {
+            return null;
+        }
+
+        $fields = ['normalized_address', 'city', 'zip_code', 'country_code'];
+        $result = [];
+        foreach ($fields as $field) {
+            if (isset($address[$field]) && is_scalar($address[$field]) && (string) $address[$field] !== '') {
+                $result[$field] = (string) $address[$field];
+            }
+        }
+
+        return $result ?: null;
+    }
+
+    /**
+     * Handles buyer/limit_updated.
+     *
+     * @param array $params
+     * @param int[] $websiteIds Websites whose secret signed the webhook
+     * @return array
+     */
+    private function handleBuyerLimitUpdated(array $params, array $websiteIds): array
+    {
+        [$buyerUuid, $externalRefId] = $this->getBuyerReferences($params);
+
+        $this->monduFileLogger->info('Processing buyer/limit_updated webhook', [
+            'buyer_uuid' => $buyerUuid,
+            'external_reference_id' => $externalRefId,
+        ]);
+
+        if (!$externalRefId && !$buyerUuid) {
+            $this->monduFileLogger->warning('Buyer webhook has neither external_reference_id nor uuid');
+            return [['message' => 'Missing required fields', 'error' => 1], 400];
+        }
+
+        // getBuyerReferences() found a reference, so "buyer" is an array here.
+        $this->buyerStatusHelper->updateLimitFromWebhook(
+            $externalRefId,
+            $buyerUuid,
+            (array) $params['buyer'],
+            $websiteIds
+        );
+
+        return [['message' => 'ok', 'error' => 0], 200];
+    }
+
+    /**
+     * Reads the buyer uuid and external reference id from the nested "buyer" object of a buyer webhook.
+     *
+     * @param array $params
+     * @return array [string|null buyerUuid, string|null externalReferenceId]
+     */
+    private function getBuyerReferences(array $params): array
+    {
+        $buyer = is_array($params['buyer'] ?? null) ? $params['buyer'] : [];
+        $buyerUuid = isset($buyer['uuid']) && is_scalar($buyer['uuid']) && $buyer['uuid'] !== ''
+            ? (string) $buyer['uuid']
+            : null;
+        $externalRefId = isset($buyer['external_reference_id']) && is_scalar($buyer['external_reference_id'])
+            && $buyer['external_reference_id'] !== ''
+            ? (string) $buyer['external_reference_id']
+            : null;
+
+        return [$buyerUuid, $externalRefId];
     }
 
     /**

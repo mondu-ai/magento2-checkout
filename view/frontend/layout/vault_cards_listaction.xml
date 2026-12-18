@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="Mondu_Mondu::css/buyer.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <block class="Mondu\Mondu\Block\Customer\BuyerAccount"
+                   name="mondu.buyer.account"
+                   template="Mondu_Mondu::customer/buyer_account.phtml"
+                   before="-"
+                   cacheable="false"/>
+        </referenceContainer>
+    </body>
+</page>

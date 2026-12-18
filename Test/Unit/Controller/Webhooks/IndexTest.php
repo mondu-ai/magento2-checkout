@@ -24,6 +24,7 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\Website;
 use Mondu\Mondu\Controller\Webhooks\Index;
+use Mondu\Mondu\Helpers\BuyerStatus;
 use Mondu\Mondu\Helpers\Log as MonduLogHelper;
 use Mondu\Mondu\Helpers\Logger\Logger as MonduFileLogger;
 use Mondu\Mondu\Helpers\PaymentMethod;
@@ -265,6 +266,7 @@ class IndexTest extends TestCase
                 new JsonSerializer()
             ),
             $this->createMock(CheckoutRecovery::class),
+            $this->createMock(BuyerStatus::class),
         ))->execute();
     }
 
